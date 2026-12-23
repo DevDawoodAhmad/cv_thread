@@ -11,6 +11,8 @@ abstract interface class BulletLibraryRepository {
 
   Future<List<BulletLibraryItem>> getBySkillTag(String skillTag);
 
+  Future<List<BulletLibraryItem>> search({String? roleCategory, String? query});
+
   Future<int> update(BulletLibraryItem item);
 
   Future<int> delete(int id);

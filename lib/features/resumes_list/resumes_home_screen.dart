@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/models/resume.dart';
-import '../editor/editor_placeholder_screen.dart';
+import '../editor/user_details_editor_screen.dart';
 import 'presentation/resumes_providers.dart';
 
 class ResumesHomeScreen extends ConsumerStatefulWidget {
@@ -191,11 +191,22 @@ class _ResumesHomeScreenState extends ConsumerState<ResumesHomeScreen> {
   }
 
   Future<void> _openEditor(Resume resume) async {
+    final resumeId = resume.id;
+    if (resumeId == null) {
+      _showSnackbar('This resume cannot be opened until it is saved.');
+      return;
+    }
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (context) => EditorPlaceholderScreen(title: resume.title),
+        builder: (context) => UserDetailsEditorScreen(resumeId: resumeId),
       ),
     );
+  }
+
+  void _showSnackbar(String message) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 }
 

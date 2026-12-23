@@ -50,6 +50,36 @@ class BulletLibraryDao {
     return rows.map(BulletLibraryItem.fromMap).toList(growable: false);
   }
 
+  Future<List<BulletLibraryItem>> search({
+    String? roleCategory,
+    String? query,
+  }) async {
+    final clauses = <String>[];
+    final arguments = <Object?>[];
+    final category = roleCategory?.trim();
+    final term = query?.trim();
+
+    if (category != null && category.isNotEmpty) {
+      clauses.add('role_category = ?');
+      arguments.add(category);
+    }
+    if (term != null && term.isNotEmpty) {
+      clauses.add('(content LIKE ? OR skill_tag LIKE ?)');
+      final pattern = '%$term%';
+      arguments
+        ..add(pattern)
+        ..add(pattern);
+    }
+
+    final rows = await _database.query(
+      'bullet_library',
+      where: clauses.isEmpty ? null : clauses.join(' AND '),
+      whereArgs: arguments.isEmpty ? null : arguments,
+      orderBy: 'role_category ASC, skill_tag ASC, id ASC',
+    );
+    return rows.map(BulletLibraryItem.fromMap).toList(growable: false);
+  }
+
   Future<int> update(BulletLibraryItem item) {
     final id = requireId(item.id, 'bulletLibraryItem.id');
     final values = item.toMap()..remove('id');

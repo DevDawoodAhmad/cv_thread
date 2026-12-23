@@ -25,6 +25,12 @@ class SqliteBulletLibraryRepository implements BulletLibraryRepository {
       _bulletLibraryDao.getBySkillTag(skillTag);
 
   @override
+  Future<List<BulletLibraryItem>> search({
+    String? roleCategory,
+    String? query,
+  }) => _bulletLibraryDao.search(roleCategory: roleCategory, query: query);
+
+  @override
   Future<int> update(BulletLibraryItem item) => _bulletLibraryDao.update(item);
 
   @override

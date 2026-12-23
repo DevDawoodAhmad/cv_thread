@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/models/resume.dart';
-import '../editor/editor_placeholder_screen.dart';
 import '../resumes_list/presentation/resumes_providers.dart';
 
 class CreateLaunchpadScreen extends ConsumerStatefulWidget {
@@ -28,7 +27,8 @@ class _CreateLaunchpadScreenState extends ConsumerState<CreateLaunchpadScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final title = _titleController.text.trim();
+    final savedResumes =
+        ref.watch(resumesListProvider).asData?.value ?? const <Resume>[];
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -88,7 +88,7 @@ class _CreateLaunchpadScreenState extends ConsumerState<CreateLaunchpadScreen> {
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton.icon(
-                      onPressed: title.isEmpty ? null : _createResume,
+                      onPressed: _createResume,
                       icon: const Icon(Icons.arrow_forward_rounded),
                       label: const Text('Create and open Editor'),
                     ),
@@ -97,17 +97,11 @@ class _CreateLaunchpadScreenState extends ConsumerState<CreateLaunchpadScreen> {
                   SizedBox(
                     width: double.infinity,
                     child: TextButton.icon(
-                      onPressed: () {
-                        Navigator.of(context).push<void>(
-                          MaterialPageRoute(
-                            builder: (context) => EditorPlaceholderScreen(
-                              title: title.isEmpty ? 'Untitled Resume' : title,
-                            ),
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.edit_outlined),
-                      label: const Text('Open Editor placeholder'),
+                      onPressed: savedResumes.isEmpty
+                          ? null
+                          : () => widget.onResumeCreated(savedResumes.first),
+                      icon: const Icon(Icons.folder_open_outlined),
+                      label: const Text('Open a saved CV'),
                     ),
                   ),
                 ],
@@ -124,6 +118,9 @@ class _CreateLaunchpadScreenState extends ConsumerState<CreateLaunchpadScreen> {
   Future<void> _createResume() async {
     final title = _titleController.text.trim();
     if (title.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter a title for your resume first.')),
+      );
       return;
     }
 
@@ -167,7 +164,7 @@ class _DefaultSectionsNote extends StatelessWidget {
           SizedBox(width: 12),
           Expanded(
             child: Text(
-              'Your new CV starts with Summary, Experience, Education, and Skills.',
+              'Your CV includes Personal, Education, Experience, Skills, and Extras.',
               style: TextStyle(color: AppColors.secondaryText),
             ),
           ),

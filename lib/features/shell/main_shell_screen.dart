@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../domain/models/resume.dart';
-import '../editor/editor_placeholder_screen.dart';
+import '../editor/user_details_editor_screen.dart';
 import '../profile/profile_screen.dart';
 import '../resumes_list/resumes_home_screen.dart';
 import '../smart_phrases/smart_tools_screen.dart';
@@ -23,10 +23,17 @@ class _MainShellScreenState extends State<MainShellScreen> {
   }
 
   void _openCreatedResume(Resume resume) {
+    final resumeId = resume.id;
+    if (resumeId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('The new resume could not be opened.')),
+      );
+      return;
+    }
     setState(() => _selectedIndex = 0);
     Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (context) => EditorPlaceholderScreen(title: resume.title),
+        builder: (context) => UserDetailsEditorScreen(resumeId: resumeId),
       ),
     );
   }
