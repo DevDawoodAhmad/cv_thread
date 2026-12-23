@@ -1,0 +1,156 @@
+import 'dart:io';
+
+import 'package:cv_thread/data/daos/bullet_dao.dart';
+import 'package:cv_thread/data/daos/bullet_library_dao.dart';
+import 'package:cv_thread/data/daos/entry_dao.dart';
+import 'package:cv_thread/data/daos/resume_dao.dart';
+import 'package:cv_thread/data/daos/section_dao.dart';
+import 'package:cv_thread/data/local/app_database.dart';
+import 'package:cv_thread/domain/models/bullet.dart';
+import 'package:cv_thread/domain/models/entry.dart';
+import 'package:cv_thread/domain/models/resume.dart';
+import 'package:cv_thread/domain/models/section.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as path;
+import 'package:sqflite/sqflite.dart' as sqflite;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart' as ffi;
+
+void main() {
+  late Directory temporaryDirectory;
+  late AppDatabase appDatabase;
+  late sqflite.Database database;
+  late ResumeDao resumeDao;
+  late SectionDao sectionDao;
+  late EntryDao entryDao;
+  late BulletDao bulletDao;
+  late BulletLibraryDao bulletLibraryDao;
+
+  setUpAll(() {
+    ffi.sqfliteFfiInit();
+    sqflite.databaseFactory = ffi.databaseFactoryFfi;
+  });
+
+  setUp(() async {
+    temporaryDirectory = await Directory.systemTemp.createTemp(
+      'cv_thread_database_test_',
+    );
+    appDatabase = AppDatabase.instance;
+    appDatabase.setDatabasePathForTesting(
+      path.join(temporaryDirectory.path, AppDatabase.databaseName),
+    );
+    database = await appDatabase.database;
+    resumeDao = ResumeDao(database);
+    sectionDao = SectionDao(database);
+    entryDao = EntryDao(database);
+    bulletDao = BulletDao(database);
+    bulletLibraryDao = BulletLibraryDao(database);
+  });
+
+  tearDown(() async {
+    await appDatabase.close();
+    await temporaryDirectory.delete(recursive: true);
+  });
+
+  test(
+    'persists the resume hierarchy, cascades deletes, and seeds phrases',
+    () async {
+      final foreignKeys = await database.rawQuery('PRAGMA foreign_keys');
+      expect(foreignKeys.single['foreign_keys'], 1);
+
+      final resumeId = await resumeDao.insert(
+        const Resume(
+          title: 'Mobile Developer',
+          templateId: 'editorial',
+          accentColor: '#0E9488',
+          headingFont: 'Lora',
+          bodyFont: 'Inter',
+          updatedAt: '2026-12-23T12:00:00.000Z',
+          createdAt: '2026-12-23T12:00:00.000Z',
+        ),
+      );
+      final sectionId = await sectionDao.insert(
+        Section(
+          resumeId: resumeId,
+          type: 'experience',
+          title: 'Experience',
+          sortOrder: 0,
+          isVisible: true,
+        ),
+      );
+      final entryId = await entryDao.insert(
+        Entry(
+          sectionId: sectionId,
+          title: 'Mobile Engineer',
+          subtitle: 'CraftCV',
+          location: 'Remote',
+          startDate: '2024-01',
+          endDate: null,
+          isCurrent: true,
+          sortOrder: 0,
+        ),
+      );
+      final bulletId = await bulletDao.insert(
+        Bullet(
+          entryId: entryId,
+          content: 'Built reusable mobile features for Android and iOS.',
+          sortOrder: 0,
+        ),
+      );
+
+      expect((await resumeDao.getById(resumeId))?.title, 'Mobile Developer');
+      expect((await sectionDao.getByResumeId(resumeId)).single.id, sectionId);
+      expect(
+        (await entryDao.getBySectionId(sectionId)).single.isCurrent,
+        isTrue,
+      );
+      expect((await bulletDao.getByEntryId(entryId)).single.id, bulletId);
+
+      expect(await resumeDao.delete(resumeId), 1);
+      expect(await sectionDao.getByResumeId(resumeId), isEmpty);
+      expect(await entryDao.getBySectionId(sectionId), isEmpty);
+      expect(await bulletDao.getByEntryId(entryId), isEmpty);
+
+      final allPhrases = await bulletLibraryDao.getAll();
+      expect(allPhrases, hasLength(20));
+      const categories = [
+        'Software Engineering',
+        'Mobile Development',
+        'Data & Analytics',
+        'Product / General',
+      ];
+      for (final category in categories) {
+        final phrases = await bulletLibraryDao.getByRoleCategory(category);
+        expect(phrases, hasLength(5));
+        expect(
+          phrases.every(
+            (phrase) =>
+                phrase.roleCategory == category && phrase.isActionVerbStrong,
+          ),
+          isTrue,
+        );
+      }
+    },
+  );
+
+  test('model maps preserve boolean and nullable entry fields', () {
+    const entry = Entry(
+      id: 8,
+      sectionId: 3,
+      title: 'Engineer',
+      subtitle: 'Platform',
+      location: 'Remote',
+      startDate: '2025-01',
+      endDate: null,
+      isCurrent: true,
+      sortOrder: 2,
+    );
+
+    final restored = Entry.fromMap(entry.toMap());
+    final cleared = restored.copyWith(subtitle: null, endDate: '2026-01');
+
+    expect(restored.isCurrent, isTrue);
+    expect(restored.endDate, isNull);
+    expect(cleared.subtitle, isNull);
+    expect(cleared.endDate, '2026-01');
+  });
+}
