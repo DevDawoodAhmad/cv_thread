@@ -6,7 +6,7 @@ import 'dao_utils.dart';
 class BulletDao {
   const BulletDao(this._database);
 
-  final Database _database;
+  final DatabaseExecutor _database;
 
   Future<int> insert(Bullet bullet) {
     return _database.insert('bullets', bullet.toMap());

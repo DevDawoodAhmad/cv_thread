@@ -6,6 +6,7 @@ import 'package:cv_thread/data/daos/entry_dao.dart';
 import 'package:cv_thread/data/daos/resume_dao.dart';
 import 'package:cv_thread/data/daos/section_dao.dart';
 import 'package:cv_thread/data/local/app_database.dart';
+import 'package:cv_thread/data/repositories/sqlite_resume_repository.dart';
 import 'package:cv_thread/domain/models/bullet.dart';
 import 'package:cv_thread/domain/models/entry.dart';
 import 'package:cv_thread/domain/models/resume.dart';
@@ -131,6 +132,81 @@ void main() {
       }
     },
   );
+
+  test('creates default sections and duplicates the saved hierarchy', () async {
+    final repository = SqliteResumeRepository(database);
+    final original = await repository.createWithDefaultSections(
+      const Resume(
+        title: 'Original',
+        templateId: 'editorial',
+        accentColor: '#0E9488',
+        headingFont: 'Lora',
+        bodyFont: 'Inter',
+        updatedAt: '2026-12-23T12:00:00.000Z',
+        createdAt: '2026-12-23T12:00:00.000Z',
+      ),
+    );
+    final originalSections = await sectionDao.getByResumeId(original.id!);
+    expect(originalSections.map((section) => section.title), [
+      'Summary',
+      'Experience',
+      'Education',
+      'Skills',
+    ]);
+
+    final experienceSection = originalSections[1];
+    final entryId = await entryDao.insert(
+      Entry(
+        sectionId: experienceSection.id!,
+        title: 'Mobile Engineer',
+        subtitle: 'CraftCV',
+        location: 'Remote',
+        startDate: '2024-01',
+        endDate: null,
+        isCurrent: true,
+        sortOrder: 0,
+      ),
+    );
+    await bulletDao.insert(
+      Bullet(
+        entryId: entryId,
+        content: 'Built an offline-first mobile experience.',
+        sortOrder: 0,
+      ),
+    );
+
+    final duplicate = await repository.duplicate(
+      original.id!,
+      title: 'Original copy',
+      timestamp: '2026-12-24T12:00:00.000Z',
+    );
+    expect(duplicate.id, isNot(original.id));
+    expect(duplicate.title, 'Original copy');
+
+    final duplicateSections = await sectionDao.getByResumeId(duplicate.id!);
+    expect(duplicateSections.map((section) => section.title), [
+      'Summary',
+      'Experience',
+      'Education',
+      'Skills',
+    ]);
+    final duplicateExperience = duplicateSections[1];
+    expect(duplicateExperience.id, isNot(experienceSection.id));
+    final duplicateEntries = await entryDao.getBySectionId(
+      duplicateExperience.id!,
+    );
+    expect(duplicateEntries, hasLength(1));
+    expect(duplicateEntries.single.title, 'Mobile Engineer');
+    expect(duplicateEntries.single.id, isNot(entryId));
+    final duplicateBullets = await bulletDao.getByEntryId(
+      duplicateEntries.single.id!,
+    );
+    expect(duplicateBullets, hasLength(1));
+    expect(
+      duplicateBullets.single.content,
+      'Built an offline-first mobile experience.',
+    );
+  });
 
   test('model maps preserve boolean and nullable entry fields', () {
     const entry = Entry(

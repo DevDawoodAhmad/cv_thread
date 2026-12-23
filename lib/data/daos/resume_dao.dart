@@ -6,7 +6,7 @@ import 'dao_utils.dart';
 class ResumeDao {
   const ResumeDao(this._database);
 
-  final Database _database;
+  final DatabaseExecutor _database;
 
   Future<int> insert(Resume resume) {
     return _database.insert('resumes', resume.toMap());

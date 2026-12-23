@@ -6,7 +6,7 @@ import 'dao_utils.dart';
 class EntryDao {
   const EntryDao(this._database);
 
-  final Database _database;
+  final DatabaseExecutor _database;
 
   Future<int> insert(Entry entry) {
     return _database.insert('entries', entry.toMap());

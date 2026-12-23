@@ -4,16 +4,57 @@ import 'app_colors.dart';
 import 'cv_typography.dart';
 
 abstract final class AppTheme {
-  static final dark = ThemeData(
+  static const double horizontalScreenInset = 20;
+  static const double rowPadding = 16;
+  static const double cardRadius = 14;
+  static const double buttonRadius = 999;
+
+  static final ThemeData dark = ThemeData(
     useMaterial3: true,
     brightness: Brightness.dark,
     colorScheme: const ColorScheme.dark(
       primary: AppColors.primary,
+      onPrimary: AppColors.background,
       secondary: AppColors.teal,
+      onSecondary: AppColors.background,
       surface: AppColors.surface,
+      onSurface: AppColors.primaryText,
       error: AppColors.aiAccent,
+      onError: AppColors.background,
     ),
     scaffoldBackgroundColor: AppColors.background,
     fontFamily: CvTypography.defaultBodyFamily,
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: AppColors.raisedSurface,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(cardRadius),
+        borderSide: BorderSide.none,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(cardRadius),
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(cardRadius),
+        borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+      ),
+      hintStyle: const TextStyle(color: AppColors.secondaryText),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: AppColors.primary,
+        foregroundColor: AppColors.background,
+        minimumSize: const Size.fromHeight(52),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(buttonRadius),
+        ),
+      ),
+    ),
+    snackBarTheme: const SnackBarThemeData(
+      backgroundColor: AppColors.raisedSurface,
+      contentTextStyle: TextStyle(color: AppColors.primaryText),
+      behavior: SnackBarBehavior.floating,
+    ),
   );
 }

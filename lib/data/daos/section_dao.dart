@@ -6,7 +6,7 @@ import 'dao_utils.dart';
 class SectionDao {
   const SectionDao(this._database);
 
-  final Database _database;
+  final DatabaseExecutor _database;
 
   Future<int> insert(Section section) {
     return _database.insert('sections', section.toMap());
