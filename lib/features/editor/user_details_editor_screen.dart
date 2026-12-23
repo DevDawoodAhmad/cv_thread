@@ -1,0 +1,1306 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../../domain/models/bullet.dart';
+import '../../domain/models/entry.dart';
+import '../../domain/models/personal_details.dart';
+import '../../domain/models/resume_editor_data.dart';
+import '../smart_phrases/smart_phrase_bank_sheet.dart';
+import '../templates/template_selection_screen.dart';
+import 'presentation/editor_providers.dart';
+
+const _stepNames = ['Personal', 'Education', 'Experience', 'Skills', 'Extras'];
+
+class UserDetailsEditorScreen extends ConsumerStatefulWidget {
+  const UserDetailsEditorScreen({required this.resumeId, super.key});
+
+  final int resumeId;
+
+  @override
+  ConsumerState<UserDetailsEditorScreen> createState() =>
+      _UserDetailsEditorScreenState();
+}
+
+class _UserDetailsEditorScreenState
+    extends ConsumerState<UserDetailsEditorScreen> {
+  final _fullNameController = TextEditingController();
+  final _headlineController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _phoneController = TextEditingController();
+  final _locationController = TextEditingController();
+  final _summaryController = TextEditingController();
+  final _skillController = TextEditingController();
+  final Map<int, _EntryDraft> _entryDrafts = {};
+  final Map<int, String> _bulletDrafts = {};
+  int _currentStep = 0;
+  bool _personalHydrated = false;
+  bool _isSaving = false;
+
+  @override
+  void dispose() {
+    _fullNameController.dispose();
+    _headlineController.dispose();
+    _emailController.dispose();
+    _phoneController.dispose();
+    _locationController.dispose();
+    _summaryController.dispose();
+    _skillController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final editor = ref.watch(resumeEditorProvider(widget.resumeId));
+    final data = editor.asData?.value;
+    if (data != null) {
+      _hydratePersonalDetails(data);
+    }
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: const Text('User Details'),
+        backgroundColor: AppColors.background,
+        surfaceTintColor: Colors.transparent,
+      ),
+      body: SafeArea(
+        top: false,
+        child: editor.when(
+          loading: () => const Center(
+            child: CircularProgressIndicator(color: AppColors.primary),
+          ),
+          error: (error, stackTrace) => _EditorLoadError(
+            error: error,
+            onRetry: () => ref
+                .read(resumeEditorProvider(widget.resumeId).notifier)
+                .reload(),
+          ),
+          data: (resumeData) => Column(
+            children: [
+              _EditorStepper(
+                currentStep: _currentStep,
+                onStepSelected: _jumpToStep,
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                  child: _buildCurrentStep(resumeData),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      bottomNavigationBar: data == null
+          ? null
+          : _EditorBottomBar(
+              isSaving: _isSaving,
+              onBack: _goBack,
+              onContinue: () => _saveAndContinue(data),
+            ),
+    );
+  }
+
+  Widget _buildCurrentStep(ResumeEditorData data) {
+    return switch (_currentStep) {
+      0 => _buildPersonalStep(),
+      1 => _buildEntryStep(
+        data,
+        type: 'education',
+        title: 'Education',
+        addLabel: 'Add another education',
+        emptyMessage: 'Add a degree, course, or other education.',
+        entryTitleLabel: 'Degree',
+        entrySubtitleLabel: 'Institution',
+      ),
+      2 => _buildEntryStep(
+        data,
+        type: 'experience',
+        title: 'Experience',
+        addLabel: 'Add another experience',
+        emptyMessage: 'Add a role to highlight your experience.',
+        entryTitleLabel: 'Role / Title',
+        entrySubtitleLabel: 'Company',
+        showBullets: true,
+        showCurrentToggle: true,
+        showSmartPhrases: true,
+      ),
+      3 => _buildSkillsStep(data),
+      _ => _buildEntryStep(
+        data,
+        type: 'extras',
+        title: 'Projects, Certifications, or Languages',
+        addLabel: 'Add an extra entry',
+        emptyMessage: 'Add projects, certifications, languages, or awards.',
+        entryTitleLabel: 'Project, certification, or language',
+        entrySubtitleLabel: 'Organization / Details',
+        showBullets: true,
+      ),
+    };
+  }
+
+  Widget _buildPersonalStep() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _StepTitle(
+          title: 'Personal details',
+          description: 'Add the best way for employers to reach you.',
+        ),
+        const SizedBox(height: 20),
+        _inputField(
+          'Full name',
+          _fullNameController,
+          key: 'personal_full_name',
+        ),
+        _inputField(
+          'Headline / Role',
+          _headlineController,
+          key: 'personal_headline',
+        ),
+        _inputField(
+          'Email',
+          _emailController,
+          key: 'personal_email',
+          keyboardType: TextInputType.emailAddress,
+        ),
+        _inputField(
+          'Phone',
+          _phoneController,
+          key: 'personal_phone',
+          keyboardType: TextInputType.phone,
+        ),
+        _inputField('Location', _locationController, key: 'personal_location'),
+        _inputField(
+          'Short Summary',
+          _summaryController,
+          key: 'personal_summary',
+          maxLines: 4,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEntryStep(
+    ResumeEditorData data, {
+    required String type,
+    required String title,
+    required String addLabel,
+    required String emptyMessage,
+    required String entryTitleLabel,
+    required String entrySubtitleLabel,
+    bool showBullets = false,
+    bool showCurrentToggle = false,
+    bool showSmartPhrases = false,
+  }) {
+    final sectionData = data.sectionOf(type);
+    if (sectionData == null) {
+      return _MissingSection(title: title);
+    }
+    final sectionId = sectionData.section.id;
+    if (sectionId == null) {
+      return _MissingSection(title: title);
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _StepTitle(title: title, description: _descriptionForSection(type)),
+        const SizedBox(height: 20),
+        if (sectionData.entries.isEmpty) _EmptyEntries(message: emptyMessage),
+        for (final item in sectionData.entries)
+          _EntryEditorCard(
+            key: ValueKey('entry-card-${item.entry.id}'),
+            item: item,
+            sectionType: type,
+            entryTitleLabel: entryTitleLabel,
+            entrySubtitleLabel: entrySubtitleLabel,
+            showBullets: showBullets,
+            showCurrentToggle: showCurrentToggle,
+            showSmartPhrases: showSmartPhrases,
+            initialDraft:
+                _entryDrafts[item.entry.id] ??
+                _EntryDraft.fromEntry(item.entry),
+            initialBulletDrafts: _bulletDrafts,
+            onDraftChanged: (draft) {
+              final id = item.entry.id;
+              if (id != null) {
+                _entryDrafts[id] = draft;
+              }
+            },
+            onBulletChanged: (bulletId, content) {
+              _bulletDrafts[bulletId] = content;
+            },
+            onAddBullet: (entryId, content) => _addBullet(entryId, content),
+            onDeleteBullet: _deleteBullet,
+            onDelete: () => _deleteEntry(item.entry),
+            onSmartPhrases: () => _openSmartPhrases(item.entry.id!),
+          ),
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            key: ValueKey('add-entry-$type'),
+            onPressed: () => _addEntry(sectionId: sectionId),
+            icon: const Icon(Icons.add),
+            label: Text(addLabel),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.primary,
+              side: const BorderSide(color: AppColors.teal),
+              minimumSize: const Size.fromHeight(48),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSkillsStep(ResumeEditorData data) {
+    final sectionData = data.sectionOf('skills');
+    final sectionId = sectionData?.section.id;
+    if (sectionData == null || sectionId == null) {
+      return const _MissingSection(title: 'Skills');
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _StepTitle(
+          title: 'Skills',
+          description: 'Add skills that match the role you are targeting.',
+        ),
+        const SizedBox(height: 20),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                key: const ValueKey('skill_quick_add_field'),
+                controller: _skillController,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  labelText: 'Add a skill',
+                  hintText: 'e.g. Flutter',
+                ),
+                onSubmitted: (_) => _addSkill(sectionId),
+              ),
+            ),
+            const SizedBox(width: 10),
+            IconButton.filled(
+              key: const ValueKey('add_skill_button'),
+              onPressed: () => _addSkill(sectionId),
+              style: IconButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: AppColors.background,
+                fixedSize: const Size(52, 52),
+              ),
+              icon: const Icon(Icons.add),
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
+        if (sectionData.entries.isEmpty)
+          const _EmptyEntries(message: 'Your skills will appear here.'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final item in sectionData.entries)
+              InputChip(
+                key: ValueKey('skill-chip-${item.entry.id}'),
+                label: Text(item.entry.title),
+                onDeleted: item.entry.id == null
+                    ? null
+                    : () => _deleteEntry(item.entry),
+                deleteIconColor: AppColors.aiAccent,
+                backgroundColor: AppColors.raisedSurface,
+                labelStyle: const TextStyle(color: AppColors.primaryText),
+                side: BorderSide.none,
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _inputField(
+    String label,
+    TextEditingController controller, {
+    required String key,
+    TextInputType? keyboardType,
+    int maxLines = 1,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: TextField(
+        key: ValueKey(key),
+        controller: controller,
+        keyboardType: keyboardType,
+        textCapitalization: keyboardType == TextInputType.emailAddress
+            ? TextCapitalization.none
+            : TextCapitalization.words,
+        maxLines: maxLines,
+        decoration: InputDecoration(labelText: label),
+      ),
+    );
+  }
+
+  void _hydratePersonalDetails(ResumeEditorData data) {
+    if (_personalHydrated) {
+      return;
+    }
+    final personal = data.sectionOf('personal');
+    final entry = personal?.entries.isNotEmpty == true
+        ? personal!.entries.first
+        : null;
+    if (entry != null) {
+      _fullNameController.text = entry.entry.title;
+      _headlineController.text = entry.entry.subtitle ?? '';
+      _locationController.text = entry.entry.location ?? '';
+      _emailController.text = _personalBulletValue(entry.bullets, 'Email:');
+      _phoneController.text = _personalBulletValue(entry.bullets, 'Phone:');
+      _summaryController.text = _personalBulletValue(entry.bullets, 'Summary:');
+    }
+    _personalHydrated = true;
+  }
+
+  String _personalBulletValue(List<Bullet> bullets, String label) {
+    for (final bullet in bullets) {
+      if (bullet.content.startsWith(label)) {
+        return bullet.content.substring(label.length).trim();
+      }
+    }
+    return '';
+  }
+
+  String _descriptionForSection(String type) => switch (type) {
+    'education' => 'Add schools, degrees, and relevant dates.',
+    'experience' => 'Show your impact with strong, specific achievements.',
+    _ => 'Include relevant work that supports your application.',
+  };
+
+  Future<void> _addEntry({required int sectionId}) async {
+    try {
+      await ref
+          .read(resumeEditorProvider(widget.resumeId).notifier)
+          .addEntry(sectionId: sectionId, title: '');
+    } catch (error) {
+      _showError('Could not add entry: $error');
+    }
+  }
+
+  Future<void> _addSkill(int sectionId) async {
+    final value = _skillController.text.trim();
+    if (value.isEmpty) {
+      return;
+    }
+    try {
+      await ref
+          .read(resumeEditorProvider(widget.resumeId).notifier)
+          .addEntry(sectionId: sectionId, title: value);
+      _skillController.clear();
+    } catch (error) {
+      _showError('Could not add skill: $error');
+    }
+  }
+
+  Future<void> _deleteEntry(Entry entry) async {
+    final id = entry.id;
+    if (id == null) {
+      return;
+    }
+    try {
+      await ref
+          .read(resumeEditorProvider(widget.resumeId).notifier)
+          .deleteEntry(id);
+      _entryDrafts.remove(id);
+    } catch (error) {
+      _showError('Could not delete entry: $error');
+    }
+  }
+
+  Future<void> _addBullet(int entryId, String content) async {
+    try {
+      await ref
+          .read(resumeEditorProvider(widget.resumeId).notifier)
+          .addBullet(entryId, content);
+    } catch (error) {
+      _showError('Could not add bullet: $error');
+    }
+  }
+
+  Future<void> _deleteBullet(int bulletId) async {
+    try {
+      await ref
+          .read(resumeEditorProvider(widget.resumeId).notifier)
+          .deleteBullet(bulletId);
+      _bulletDrafts.remove(bulletId);
+    } catch (error) {
+      _showError('Could not delete bullet: $error');
+    }
+  }
+
+  Future<void> _openSmartPhrases(int entryId) {
+    return SmartPhraseBankSheet.show(
+      context,
+      onPhraseSelected: (phrase) async {
+        await ref
+            .read(resumeEditorProvider(widget.resumeId).notifier)
+            .addBullet(entryId, phrase.content);
+      },
+    );
+  }
+
+  Future<void> _jumpToStep(int targetStep) async {
+    if (targetStep == _currentStep || _isSaving) {
+      return;
+    }
+    final data = ref.read(resumeEditorProvider(widget.resumeId)).asData?.value;
+    if (data == null) {
+      return;
+    }
+    setState(() => _isSaving = true);
+    try {
+      await _saveCurrentStep(data);
+      if (mounted) {
+        setState(() => _currentStep = targetStep);
+      }
+    } catch (error) {
+      _showError('Could not save this step: $error');
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
+    }
+  }
+
+  Future<void> _saveAndContinue(ResumeEditorData data) async {
+    if (_isSaving) {
+      return;
+    }
+    setState(() => _isSaving = true);
+    try {
+      await _saveCurrentStep(data);
+      if (!mounted) {
+        return;
+      }
+      if (_currentStep < _stepNames.length - 1) {
+        setState(() => _currentStep++);
+      } else {
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (context) =>
+                TemplateSelectionScreen(resumeId: widget.resumeId),
+          ),
+        );
+      }
+    } catch (error) {
+      _showError('Could not save this step: $error');
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
+    }
+  }
+
+  Future<void> _saveCurrentStep(ResumeEditorData data) async {
+    final notifier = ref.read(resumeEditorProvider(widget.resumeId).notifier);
+    if (_currentStep == 0) {
+      await notifier.savePersonalDetails(
+        PersonalDetails(
+          fullName: _fullNameController.text,
+          headline: _headlineController.text,
+          email: _emailController.text,
+          phone: _phoneController.text,
+          location: _locationController.text,
+          summary: _summaryController.text,
+        ),
+      );
+      return;
+    }
+    if (_currentStep == 3) {
+      return;
+    }
+
+    final type = switch (_currentStep) {
+      1 => 'education',
+      2 => 'experience',
+      _ => 'extras',
+    };
+    final section = data.sectionOf(type);
+    if (section == null) {
+      throw StateError('The $type section could not be found.');
+    }
+    for (final item in section.entries) {
+      final entryId = item.entry.id;
+      if (entryId == null) {
+        continue;
+      }
+      final draft = _entryDrafts[entryId];
+      if (draft != null) {
+        await notifier.updateEntry(draft.toEntry(item.entry));
+        _entryDrafts.remove(entryId);
+      }
+      for (final bullet in item.bullets) {
+        final bulletId = bullet.id;
+        if (bulletId == null || !_bulletDrafts.containsKey(bulletId)) {
+          continue;
+        }
+        final content = _bulletDrafts.remove(bulletId)!.trim();
+        if (content.isEmpty) {
+          await notifier.deleteBullet(bulletId);
+        } else if (content != bullet.content) {
+          await notifier.updateBullet(bullet.copyWith(content: content));
+        }
+      }
+    }
+  }
+
+  void _goBack() {
+    if (_currentStep > 0) {
+      setState(() => _currentStep--);
+    } else {
+      Navigator.of(context).maybePop();
+    }
+  }
+
+  void _showError(String message) {
+    if (!mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
+class _EditorStepper extends StatelessWidget {
+  const _EditorStepper({
+    required this.currentStep,
+    required this.onStepSelected,
+  });
+
+  final int currentStep;
+  final ValueChanged<int> onStepSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+      child: Row(
+        children: [
+          for (var index = 0; index < _stepNames.length; index++)
+            Expanded(
+              child: InkWell(
+                key: ValueKey('editor-step-${_stepNames[index].toLowerCase()}'),
+                onTap: () => onStepSelected(index),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Column(
+                    children: [
+                      Text(
+                        _stepNames[index],
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: currentStep == index
+                              ? AppColors.primary
+                              : AppColors.secondaryText,
+                          fontWeight: currentStep == index
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Container(
+                        height: 3,
+                        decoration: BoxDecoration(
+                          color: currentStep == index
+                              ? AppColors.primary
+                              : AppColors.raisedSurface,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StepTitle extends StatelessWidget {
+  const _StepTitle({required this.title, required this.description});
+
+  final String title;
+  final String description;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+            color: AppColors.primaryText,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          description,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: AppColors.secondaryText,
+            height: 1.4,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _EmptyEntries extends StatelessWidget {
+  const _EmptyEntries({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+      ),
+      child: Text(
+        message,
+        style: const TextStyle(color: AppColors.secondaryText),
+      ),
+    );
+  }
+}
+
+class _MissingSection extends StatelessWidget {
+  const _MissingSection({required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Text(
+        '$title section is unavailable. Try reloading this resume.',
+        textAlign: TextAlign.center,
+        style: const TextStyle(color: AppColors.secondaryText),
+      ),
+    );
+  }
+}
+
+class _EntryEditorCard extends StatefulWidget {
+  const _EntryEditorCard({
+    required this.item,
+    required this.sectionType,
+    required this.entryTitleLabel,
+    required this.entrySubtitleLabel,
+    required this.showBullets,
+    required this.showCurrentToggle,
+    required this.showSmartPhrases,
+    required this.initialDraft,
+    required this.initialBulletDrafts,
+    required this.onDraftChanged,
+    required this.onBulletChanged,
+    required this.onAddBullet,
+    required this.onDeleteBullet,
+    required this.onDelete,
+    required this.onSmartPhrases,
+    super.key,
+  });
+
+  final ResumeEditorEntry item;
+  final String sectionType;
+  final String entryTitleLabel;
+  final String entrySubtitleLabel;
+  final bool showBullets;
+  final bool showCurrentToggle;
+  final bool showSmartPhrases;
+  final _EntryDraft initialDraft;
+  final Map<int, String> initialBulletDrafts;
+  final ValueChanged<_EntryDraft> onDraftChanged;
+  final void Function(int bulletId, String content) onBulletChanged;
+  final Future<void> Function(int entryId, String content) onAddBullet;
+  final Future<void> Function(int bulletId) onDeleteBullet;
+  final VoidCallback onDelete;
+  final VoidCallback onSmartPhrases;
+
+  @override
+  State<_EntryEditorCard> createState() => _EntryEditorCardState();
+}
+
+class _EntryEditorCardState extends State<_EntryEditorCard> {
+  late final TextEditingController _titleController;
+  late final TextEditingController _subtitleController;
+  late final TextEditingController _locationController;
+  late final TextEditingController _startDateController;
+  late final TextEditingController _endDateController;
+  final TextEditingController _newBulletController = TextEditingController();
+  bool _isCurrent = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _titleController = TextEditingController(text: widget.initialDraft.title);
+    _subtitleController = TextEditingController(
+      text: widget.initialDraft.subtitle ?? '',
+    );
+    _locationController = TextEditingController(
+      text: widget.initialDraft.location ?? '',
+    );
+    _startDateController = TextEditingController(
+      text: _formatEntryDate(widget.initialDraft.startDate),
+    );
+    _endDateController = TextEditingController(
+      text: _formatEntryDate(widget.initialDraft.endDate),
+    );
+    _isCurrent = widget.initialDraft.isCurrent;
+  }
+
+  @override
+  void didUpdateWidget(covariant _EntryEditorCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.item.entry.id != widget.item.entry.id) {
+      _syncControllers(widget.initialDraft);
+    }
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _subtitleController.dispose();
+    _locationController.dispose();
+    _startDateController.dispose();
+    _endDateController.dispose();
+    _newBulletController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final entryId = widget.item.entry.id;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.raisedSurface,
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  widget.sectionType == 'experience'
+                      ? 'Experience entry'
+                      : widget.sectionType == 'education'
+                      ? 'Education entry'
+                      : 'Extra entry',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: AppColors.primaryText,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Delete entry',
+                onPressed: widget.onDelete,
+                icon: const Icon(
+                  Icons.delete_outline,
+                  color: AppColors.secondaryText,
+                ),
+              ),
+            ],
+          ),
+          _entryField(
+            widget.entryTitleLabel,
+            _titleController,
+            field: 'title',
+            entryId: entryId,
+          ),
+          _entryField(
+            widget.entrySubtitleLabel,
+            _subtitleController,
+            field: 'subtitle',
+            entryId: entryId,
+          ),
+          _entryField(
+            'Location',
+            _locationController,
+            field: 'location',
+            entryId: entryId,
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: _entryField(
+                  'Start date',
+                  _startDateController,
+                  field: 'startDate',
+                  entryId: entryId,
+                  hint: 'YYYY-MM',
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _entryField(
+                  'End date',
+                  _endDateController,
+                  field: 'endDate',
+                  entryId: entryId,
+                  hint: 'YYYY-MM',
+                  enabled: !_isCurrent,
+                ),
+              ),
+            ],
+          ),
+          if (widget.showCurrentToggle)
+            SwitchListTile(
+              key: const ValueKey('currently_work_here'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Currently work here'),
+              value: _isCurrent,
+              activeTrackColor: AppColors.primary,
+              onChanged: (value) {
+                setState(() {
+                  _isCurrent = value;
+                  if (value) {
+                    _endDateController.clear();
+                  }
+                });
+                _emitDraft();
+              },
+            ),
+          if (widget.showBullets) ...[
+            const SizedBox(height: 4),
+            Text(
+              widget.sectionType == 'experience'
+                  ? 'Description / Bullets'
+                  : 'Details',
+              style: Theme.of(
+                context,
+              ).textTheme.labelLarge?.copyWith(color: AppColors.secondaryText),
+            ),
+            const SizedBox(height: 8),
+            for (final bullet in widget.item.bullets) _bulletField(bullet),
+            if (entryId != null) _newBulletInput(entryId),
+            if (widget.showSmartPhrases)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  key: const ValueKey('smart_phrases_button'),
+                  onPressed: entryId == null ? null : widget.onSmartPhrases,
+                  icon: const Icon(Icons.auto_awesome, size: 18),
+                  label: const Text('Smart phrases'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.aiAccent,
+                    backgroundColor: const Color(0x22FF7A66),
+                    shape: const StadiumBorder(),
+                  ),
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _entryField(
+    String label,
+    TextEditingController controller, {
+    required String field,
+    required int? entryId,
+    String? hint,
+    bool enabled = true,
+  }) {
+    final isDate = field == 'startDate' || field == 'endDate';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextField(
+        key: ValueKey('entry-${entryId ?? 'new'}-$field'),
+        controller: controller,
+        enabled: enabled,
+        readOnly: isDate,
+        onTap: isDate && enabled ? () => _pickDate(field, controller) : null,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: hint,
+          suffixIcon: isDate
+              ? const Icon(Icons.calendar_today_outlined, size: 18)
+              : null,
+        ),
+        onChanged: isDate ? null : (_) => _emitDraft(),
+      ),
+    );
+  }
+
+  Future<void> _pickDate(String field, TextEditingController controller) async {
+    if (field == 'endDate' && _isCurrent) {
+      return;
+    }
+    final initialDate = _parseStoredDate(controller.text) ?? DateTime.now();
+    final selectedDate = await showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: DateTime(1950),
+      lastDate: DateTime(2100),
+      helpText: field == 'startDate' ? 'Select start date' : 'Select end date',
+      initialEntryMode: DatePickerEntryMode.calendar,
+      builder: (context, child) => Theme(
+        data: Theme.of(context).copyWith(
+          colorScheme: const ColorScheme.dark(
+            primary: AppColors.primary,
+            onPrimary: AppColors.background,
+            surface: AppColors.surface,
+            onSurface: AppColors.primaryText,
+          ),
+          dialogTheme: const DialogThemeData(
+            backgroundColor: AppColors.surface,
+          ),
+          datePickerTheme: const DatePickerThemeData(
+            backgroundColor: AppColors.surface,
+            headerBackgroundColor: AppColors.raisedSurface,
+            headerForegroundColor: AppColors.primaryText,
+            todayForegroundColor: WidgetStatePropertyAll(AppColors.primary),
+            todayBorder: BorderSide(color: AppColors.primary),
+          ),
+        ),
+        child: child!,
+      ),
+    );
+    if (selectedDate == null || !mounted) {
+      return;
+    }
+    controller.text =
+        '${_monthNames[selectedDate.month - 1]} ${selectedDate.year}';
+    _emitDraft();
+  }
+
+  Widget _bulletField(Bullet bullet) {
+    final id = bullet.id;
+    if (id == null) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextFormField(
+              key: ValueKey('bullet-field-$id'),
+              initialValue: widget.initialBulletDrafts[id] ?? bullet.content,
+              minLines: 1,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                hintText: 'Describe the impact',
+              ),
+              onChanged: (value) => widget.onBulletChanged(id, value),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Delete bullet',
+            onPressed: () => widget.onDeleteBullet(id),
+            icon: const Icon(
+              Icons.remove_circle_outline,
+              color: AppColors.aiAccent,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _newBulletInput(int entryId) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              key: ValueKey('new-bullet-$entryId'),
+              controller: _newBulletController,
+              minLines: 1,
+              maxLines: 3,
+              decoration: const InputDecoration(hintText: 'Add a bullet'),
+              onSubmitted: (_) => _submitBullet(entryId),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Add bullet',
+            onPressed: () => _submitBullet(entryId),
+            icon: const Icon(
+              Icons.add_circle_outline,
+              color: AppColors.primary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _submitBullet(int entryId) async {
+    final content = _newBulletController.text.trim();
+    if (content.isEmpty) {
+      return;
+    }
+    await widget.onAddBullet(entryId, content);
+    if (mounted) {
+      _newBulletController.clear();
+    }
+  }
+
+  void _emitDraft() {
+    widget.onDraftChanged(
+      _EntryDraft(
+        title: _titleController.text,
+        subtitle: _nullable(_subtitleController.text),
+        location: _nullable(_locationController.text),
+        startDate: _dateForStorage(_startDateController.text),
+        endDate: _isCurrent ? null : _dateForStorage(_endDateController.text),
+        isCurrent: _isCurrent,
+      ),
+    );
+  }
+
+  void _syncControllers(_EntryDraft draft) {
+    _titleController.text = draft.title;
+    _subtitleController.text = draft.subtitle ?? '';
+    _locationController.text = draft.location ?? '';
+    _startDateController.text = _formatDateForDisplay(draft.startDate);
+    _endDateController.text = _formatDateForDisplay(draft.endDate);
+    _isCurrent = draft.isCurrent;
+  }
+
+  String? _nullable(String value) {
+    final trimmed = value.trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
+
+  DateTime? _parseStoredDate(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) {
+      return null;
+    }
+    return DateTime.tryParse(trimmed) ??
+        DateTime.tryParse('$trimmed-01') ??
+        _parseDisplayDate(trimmed);
+  }
+
+  DateTime? _parseDisplayDate(String value) {
+    final parts = value.split(' ');
+    if (parts.length != 2) {
+      return null;
+    }
+    final month = _monthNames.indexOf(parts.first) + 1;
+    final year = int.tryParse(parts.last);
+    return month < 1 || year == null ? null : DateTime(year, month);
+  }
+
+  String? _dateForStorage(String value) {
+    final date = _parseStoredDate(value);
+    if (date == null) {
+      return _nullable(value);
+    }
+    return '${date.year.toString().padLeft(4, '0')}-'
+        '${date.month.toString().padLeft(2, '0')}';
+  }
+
+  String _formatDateForDisplay(String? value) {
+    final date = value == null ? null : _parseStoredDate(value);
+    if (date == null) {
+      return value ?? '';
+    }
+    return '${_monthNames[date.month - 1]} ${date.year}';
+  }
+}
+
+const _monthNames = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+String _formatEntryDate(String? value) {
+  if (value == null || value.trim().isEmpty) {
+    return '';
+  }
+  final trimmed = value.trim();
+  final date =
+      DateTime.tryParse(trimmed) ??
+      DateTime.tryParse('$trimmed-01') ??
+      _parseEntryDateDisplay(trimmed);
+  if (date == null) {
+    return trimmed;
+  }
+  return '${_monthNames[date.month - 1]} ${date.year}';
+}
+
+DateTime? _parseEntryDateDisplay(String value) {
+  final parts = value.split(' ');
+  if (parts.length != 2) {
+    return null;
+  }
+  final month = _monthNames.indexOf(parts.first) + 1;
+  final year = int.tryParse(parts.last);
+  return month < 1 || year == null ? null : DateTime(year, month);
+}
+
+class _EntryDraft {
+  const _EntryDraft({
+    required this.title,
+    required this.subtitle,
+    required this.location,
+    required this.startDate,
+    required this.endDate,
+    required this.isCurrent,
+  });
+
+  factory _EntryDraft.fromEntry(Entry entry) {
+    return _EntryDraft(
+      title: entry.title,
+      subtitle: entry.subtitle,
+      location: entry.location,
+      startDate: entry.startDate,
+      endDate: entry.endDate,
+      isCurrent: entry.isCurrent,
+    );
+  }
+
+  final String title;
+  final String? subtitle;
+  final String? location;
+  final String? startDate;
+  final String? endDate;
+  final bool isCurrent;
+
+  Entry toEntry(Entry original) {
+    return original.copyWith(
+      title: title.trim(),
+      subtitle: subtitle,
+      location: location,
+      startDate: startDate,
+      endDate: endDate,
+      isCurrent: isCurrent,
+    );
+  }
+}
+
+class _EditorBottomBar extends StatelessWidget {
+  const _EditorBottomBar({
+    required this.isSaving,
+    required this.onBack,
+    required this.onContinue,
+  });
+
+  final bool isSaving;
+  final VoidCallback onBack;
+  final VoidCallback onContinue;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 20, 12),
+        child: Row(
+          children: [
+            TextButton.icon(
+              onPressed: isSaving ? null : onBack,
+              icon: const Icon(Icons.arrow_back),
+              label: const Text('Back'),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.secondaryText,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton(
+                onPressed: isSaving ? null : onContinue,
+                child: isSaving
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.background,
+                        ),
+                      )
+                    : const Text('Save and continue'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EditorLoadError extends StatelessWidget {
+  const _EditorLoadError({required this.error, required this.onRetry});
+
+  final Object error;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.error_outline,
+              color: AppColors.aiAccent,
+              size: 36,
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Could not load this resume.',
+              style: TextStyle(color: AppColors.primaryText),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '$error',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.secondaryText),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: onRetry, child: const Text('Retry')),
+          ],
+        ),
+      ),
+    );
+  }
+}

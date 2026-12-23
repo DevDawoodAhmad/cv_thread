@@ -1,0 +1,122 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/theme/cv_typography.dart';
+import '../../../data/local/app_database.dart';
+import '../../../data/repositories/sqlite_resume_repository.dart';
+import '../../../domain/models/resume.dart';
+import '../../../domain/repositories/resume_repository.dart';
+
+final appDatabaseProvider = Provider<AppDatabase>((ref) {
+  return AppDatabase.instance;
+});
+
+final resumeRepositoryProvider = FutureProvider<ResumeRepository>((ref) async {
+  final database = await ref.watch(appDatabaseProvider).database;
+  return SqliteResumeRepository(database);
+});
+
+final resumesListProvider =
+    AsyncNotifierProvider<ResumesListNotifier, List<Resume>>(
+      ResumesListNotifier.new,
+    );
+
+class ResumesListNotifier extends AsyncNotifier<List<Resume>> {
+  @override
+  Future<List<Resume>> build() async {
+    final repository = await ref.watch(resumeRepositoryProvider.future);
+    return repository.getAll();
+  }
+
+  Future<void> createResume(String title) async {
+    await createResumeAndReturn(title);
+  }
+
+  Future<Resume?> createResumeAndReturn(String title) async {
+    final trimmedTitle = _requireTitle(title);
+    final timestamp = _now();
+    Resume? created;
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() async {
+      final repository = await ref.read(resumeRepositoryProvider.future);
+      created = await repository.createWithDefaultSections(
+        _newResume(trimmedTitle, timestamp),
+      );
+      return repository.getAll();
+    });
+    return state.hasError ? null : created;
+  }
+
+  Future<void> renameResume(int resumeId, String title) {
+    final trimmedTitle = _requireTitle(title);
+    return _mutate((repository) async {
+      final resume = await repository.getById(resumeId);
+      if (resume == null) {
+        throw StateError('Resume $resumeId does not exist.');
+      }
+      await repository.update(
+        resume.copyWith(title: trimmedTitle, updatedAt: _now()),
+      );
+    });
+  }
+
+  Future<void> duplicateResume(int resumeId) {
+    return _mutate((repository) async {
+      final resume = await repository.getById(resumeId);
+      if (resume == null) {
+        throw StateError('Resume $resumeId does not exist.');
+      }
+      await repository.duplicate(
+        resumeId,
+        title: '${resume.title} copy',
+        timestamp: _now(),
+      );
+    });
+  }
+
+  Future<void> deleteResume(int resumeId) {
+    return _mutate((repository) async {
+      await repository.delete(resumeId);
+    });
+  }
+
+  Future<void> reload() async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() async {
+      final repository = await ref.read(resumeRepositoryProvider.future);
+      return repository.getAll();
+    });
+  }
+
+  Future<void> _mutate(
+    Future<void> Function(ResumeRepository repository) action,
+  ) async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() async {
+      final repository = await ref.read(resumeRepositoryProvider.future);
+      await action(repository);
+      return repository.getAll();
+    });
+  }
+
+  String _requireTitle(String title) {
+    final trimmed = title.trim();
+    if (trimmed.isEmpty) {
+      throw ArgumentError.value(title, 'title', 'Title must not be empty.');
+    }
+    return trimmed;
+  }
+
+  String _now() => DateTime.now().toUtc().toIso8601String();
+
+  Resume _newResume(String title, String timestamp) {
+    return Resume(
+      title: title,
+      templateId: 'editorial',
+      accentColor: '#0E9488',
+      headingFont: CvTypography.defaultHeadingFamily,
+      bodyFont: CvTypography.defaultBodyFamily,
+      updatedAt: timestamp,
+      createdAt: timestamp,
+    );
+  }
+}

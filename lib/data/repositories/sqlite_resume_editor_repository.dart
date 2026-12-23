@@ -1,0 +1,367 @@
+import 'package:sqflite/sqflite.dart';
+
+import '../../domain/models/bullet.dart';
+import '../../domain/models/entry.dart';
+import '../../domain/models/personal_details.dart';
+import '../../domain/models/resume.dart';
+import '../../domain/models/resume_editor_data.dart';
+import '../../domain/models/section.dart';
+import '../../domain/repositories/resume_editor_repository.dart';
+import '../daos/bullet_dao.dart';
+import '../daos/entry_dao.dart';
+import '../daos/resume_dao.dart';
+import '../daos/section_dao.dart';
+
+class SqliteResumeEditorRepository implements ResumeEditorRepository {
+  const SqliteResumeEditorRepository(this._database);
+
+  final Database _database;
+
+  @override
+  Future<Resume> updateResume(Resume resume) async {
+    final id = resume.id;
+    if (id == null || await ResumeDao(_database).update(resume) == 0) {
+      throw StateError('The resume could not be updated.');
+    }
+    final updated = await ResumeDao(_database).getById(id);
+    if (updated == null) {
+      throw StateError('The updated resume could not be loaded.');
+    }
+    return updated;
+  }
+
+  @override
+  Future<ResumeEditorData> load(int resumeId) {
+    return _database.transaction((transaction) async {
+      final resume = await ResumeDao(transaction).getById(resumeId);
+      if (resume == null) {
+        throw StateError('Resume $resumeId does not exist.');
+      }
+
+      final sectionDao = SectionDao(transaction);
+      await _ensureDefaultSections(sectionDao, resumeId);
+      final sections = await sectionDao.getByResumeId(resumeId);
+      final entryDao = EntryDao(transaction);
+      final bulletDao = BulletDao(transaction);
+      final editorSections = <ResumeEditorSection>[];
+
+      for (final section in sections) {
+        final sectionId = section.id;
+        if (sectionId == null) {
+          throw StateError('A saved section is missing its id.');
+        }
+        final entries = await entryDao.getBySectionId(sectionId);
+        final editorEntries = <ResumeEditorEntry>[];
+        for (final entry in entries) {
+          final entryId = entry.id;
+          if (entryId == null) {
+            throw StateError('A saved entry is missing its id.');
+          }
+          editorEntries.add(
+            ResumeEditorEntry(
+              entry: entry,
+              bullets: await bulletDao.getByEntryId(entryId),
+            ),
+          );
+        }
+        editorSections.add(
+          ResumeEditorSection(section: section, entries: editorEntries),
+        );
+      }
+      return ResumeEditorData(resume: resume, sections: editorSections);
+    });
+  }
+
+  @override
+  Future<Entry> addEntry(Entry entry) async {
+    final entryDao = EntryDao(_database);
+    final id = await entryDao.insert(entry);
+    final created = await entryDao.getById(id);
+    if (created == null) {
+      throw StateError('The newly created entry could not be loaded.');
+    }
+    return created;
+  }
+
+  @override
+  Future<Entry> updateEntry(Entry entry) async {
+    final id = entry.id;
+    if (id == null || await EntryDao(_database).update(entry) == 0) {
+      throw StateError('The entry could not be updated.');
+    }
+    final updated = await EntryDao(_database).getById(id);
+    if (updated == null) {
+      throw StateError('The updated entry could not be loaded.');
+    }
+    return updated;
+  }
+
+  @override
+  Future<void> deleteEntry(int entryId) async {
+    await EntryDao(_database).delete(entryId);
+  }
+
+  @override
+  Future<Bullet> addBullet(Bullet bullet) async {
+    final bulletDao = BulletDao(_database);
+    final id = await bulletDao.insert(bullet);
+    final created = await bulletDao.getById(id);
+    if (created == null) {
+      throw StateError('The newly created bullet could not be loaded.');
+    }
+    return created;
+  }
+
+  @override
+  Future<Bullet> updateBullet(Bullet bullet) async {
+    final id = bullet.id;
+    if (id == null || await BulletDao(_database).update(bullet) == 0) {
+      throw StateError('The bullet could not be updated.');
+    }
+    final updated = await BulletDao(_database).getById(id);
+    if (updated == null) {
+      throw StateError('The updated bullet could not be loaded.');
+    }
+    return updated;
+  }
+
+  @override
+  Future<void> deleteBullet(int bulletId) async {
+    await BulletDao(_database).delete(bulletId);
+  }
+
+  @override
+  Future<void> savePersonalDetails(int resumeId, PersonalDetails details) {
+    return _database.transaction((transaction) async {
+      final resume = await ResumeDao(transaction).getById(resumeId);
+      if (resume == null) {
+        throw StateError('Resume $resumeId does not exist.');
+      }
+      final sectionDao = SectionDao(transaction);
+      await _ensureDefaultSections(sectionDao, resumeId);
+      final sections = await sectionDao.getByResumeId(resumeId);
+      final personal = _requiredSection(sections, 'personal');
+      final personalId = personal.id;
+      if (personalId == null) {
+        throw StateError('The Personal section is missing its id.');
+      }
+
+      final entryDao = EntryDao(transaction);
+      final existingEntries = await entryDao.getBySectionId(personalId);
+      final current = existingEntries.isEmpty ? null : existingEntries.first;
+      final title = details.fullName.trim();
+      final subtitle = _nullable(details.headline);
+      final location = _nullable(details.location);
+      late final int entryId;
+
+      if (current == null) {
+        entryId = await entryDao.insert(
+          Entry(
+            sectionId: personalId,
+            title: title,
+            subtitle: subtitle,
+            location: location,
+            isCurrent: false,
+            sortOrder: 0,
+          ),
+        );
+      } else {
+        final id = current.id;
+        if (id == null) {
+          throw StateError('The saved Personal entry is missing its id.');
+        }
+        entryId = id;
+        await entryDao.update(
+          current.copyWith(
+            title: title,
+            subtitle: subtitle,
+            location: location,
+          ),
+        );
+      }
+
+      final bulletDao = BulletDao(transaction);
+      final existingBullets = await bulletDao.getByEntryId(entryId);
+      await _savePersonalBullet(
+        bulletDao,
+        existingBullets,
+        entryId,
+        'Email:',
+        details.email,
+      );
+      await _savePersonalBullet(
+        bulletDao,
+        existingBullets,
+        entryId,
+        'Phone:',
+        details.phone,
+      );
+      await _savePersonalBullet(
+        bulletDao,
+        existingBullets,
+        entryId,
+        'Summary:',
+        details.summary,
+      );
+    });
+  }
+
+  @override
+  Future<void> reorderSections(int resumeId, List<int> sectionIds) {
+    return _database.transaction((transaction) async {
+      final sectionDao = SectionDao(transaction);
+      final sections = await sectionDao.getByResumeId(resumeId);
+      final savedIds = sections.map((section) => section.id).toSet();
+      if (sectionIds.length != sections.length ||
+          sectionIds.toSet().length != sectionIds.length ||
+          !sectionIds.toSet().containsAll(savedIds)) {
+        throw ArgumentError.value(
+          sectionIds,
+          'sectionIds',
+          'The order must include each saved section exactly once.',
+        );
+      }
+
+      final sectionsById = {
+        for (final section in sections) section.id!: section,
+      };
+      for (var index = 0; index < sectionIds.length; index++) {
+        final section = sectionsById[sectionIds[index]]!;
+        await sectionDao.update(section.copyWith(sortOrder: index));
+      }
+    });
+  }
+
+  Future<void> _ensureDefaultSections(
+    SectionDao sectionDao,
+    int resumeId,
+  ) async {
+    var sections = await sectionDao.getByResumeId(resumeId);
+    var personal = _findSection(sections, 'personal');
+    if (personal == null) {
+      final legacySummary = _findSection(sections, 'summary');
+      if (legacySummary != null) {
+        await sectionDao.update(
+          legacySummary.copyWith(type: 'personal', title: 'Personal'),
+        );
+      } else {
+        await sectionDao.insert(
+          _newSection(resumeId, 'personal', 'Personal', sections.length),
+        );
+      }
+    }
+
+    for (final (type, title) in _requiredSections.skip(1)) {
+      sections = await sectionDao.getByResumeId(resumeId);
+      if (_findSection(sections, type) == null) {
+        await sectionDao.insert(
+          _newSection(resumeId, type, title, sections.length),
+        );
+      }
+    }
+
+    sections = await sectionDao.getByResumeId(resumeId);
+    final orderedIds = <int>{};
+    final canonical = <Section>[];
+    for (final (type, title) in _requiredSections) {
+      final section = _findSection(sections, type);
+      if (section == null) {
+        throw StateError('The $title section could not be initialized.');
+      }
+      final normalized = section.copyWith(type: type, title: title);
+      if (normalized.type != section.type ||
+          normalized.title != section.title) {
+        await sectionDao.update(normalized);
+      }
+      canonical.add(normalized);
+      orderedIds.add(section.id!);
+    }
+    final ordered = [
+      ...canonical,
+      ...sections.where((section) => !orderedIds.contains(section.id)),
+    ];
+    for (var index = 0; index < ordered.length; index++) {
+      final section = ordered[index];
+      if (section.sortOrder != index) {
+        await sectionDao.update(section.copyWith(sortOrder: index));
+      }
+    }
+  }
+
+  Section? _findSection(List<Section> sections, String type) {
+    for (final section in sections) {
+      if (section.type.toLowerCase() == type) {
+        return section;
+      }
+    }
+    return null;
+  }
+
+  Section _requiredSection(List<Section> sections, String type) {
+    final section = _findSection(sections, type);
+    if (section == null) {
+      throw StateError('The $type section could not be found.');
+    }
+    return section;
+  }
+
+  Section _newSection(int resumeId, String type, String title, int sortOrder) {
+    return Section(
+      resumeId: resumeId,
+      type: type,
+      title: title,
+      sortOrder: sortOrder,
+      isVisible: true,
+    );
+  }
+
+  Future<void> _savePersonalBullet(
+    BulletDao bulletDao,
+    List<Bullet> existingBullets,
+    int entryId,
+    String label,
+    String value,
+  ) async {
+    final matching = existingBullets
+        .where((bullet) => bullet.content.startsWith(label))
+        .toList();
+    final trimmedValue = value.trim();
+    if (trimmedValue.isEmpty) {
+      for (final bullet in matching) {
+        if (bullet.id != null) {
+          await bulletDao.delete(bullet.id!);
+        }
+      }
+      return;
+    }
+
+    final content = '$label $trimmedValue';
+    final first = matching.isEmpty ? null : matching.first;
+    if (first == null) {
+      final currentBullets = await bulletDao.getByEntryId(entryId);
+      final sortOrder = currentBullets.fold<int>(
+        0,
+        (maximum, bullet) =>
+            bullet.sortOrder >= maximum ? bullet.sortOrder + 1 : maximum,
+      );
+      await bulletDao.insert(
+        Bullet(entryId: entryId, content: content, sortOrder: sortOrder),
+      );
+      return;
+    }
+    await bulletDao.update(first.copyWith(content: content));
+  }
+
+  String? _nullable(String value) {
+    final trimmed = value.trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
+}
+
+const List<(String, String)> _requiredSections = [
+  ('personal', 'Personal'),
+  ('education', 'Education'),
+  ('experience', 'Experience'),
+  ('skills', 'Skills'),
+  ('extras', 'Extras'),
+];
