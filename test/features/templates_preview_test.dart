@@ -10,6 +10,7 @@ import 'package:cv_thread/features/editor/presentation/editor_providers.dart';
 import 'package:cv_thread/features/preview/resume_preview_screen.dart';
 import 'package:cv_thread/features/preview/widgets/resume_document_preview.dart';
 import 'package:cv_thread/features/templates/template_selection_screen.dart';
+import 'package:cv_thread/features/templates/widgets/template_miniature.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +18,39 @@ import 'package:flutter_test/flutter_test.dart';
 const _resumeId = 72;
 
 void main() {
+  testWidgets('all template miniatures fit compact mobile card constraints', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: Scaffold(
+          body: Wrap(
+            children: [
+              for (final template in [
+                'modern',
+                'minimal',
+                'classic',
+                'executive',
+              ])
+                SizedBox(
+                  width: 80,
+                  height: 82,
+                  child: TemplateMiniature(
+                    templateId: template,
+                    accentColor: const Color(0xFF2DD4BF),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('choosing a template saves it and opens the live preview', (
     tester,
   ) async {

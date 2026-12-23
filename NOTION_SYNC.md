@@ -13,3 +13,4 @@
 - Word export builds a standards-based OpenXML `.docx` archive locally from saved resume sections, entries, and bullets, then shares/downloads the generated file through `share_plus`. PDF export remains selectable-text and offline.
 - Profile settings now respond to taps, including a local-storage privacy explanation. The app display and export metadata use Skill Studio branding.
 - MAD alignment: PageView onboarding, Material date picker theming, OpenXML/ZIP document structure, offline file sharing, and focused widget/unit tests.
+- Physical-device QA on Infinix X655C surfaced and fixed the onboarding's compact-height constraint. A later navigation exposed overflow in the Executive thumbnail; its miniature content was reduced and a compact-card regression test was added. Rerun `flutter test test/features/templates_preview_test.dart` and launch `flutter run --debug -d 054782504Q000900` to finish validating the latest thumbnail adjustment.

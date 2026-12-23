@@ -140,7 +140,7 @@ class TemplateMiniature extends StatelessWidget {
                 Expanded(
                   child: _lineStack(
                     const Color(0xFF777F7D),
-                    count: 15,
+                    count: 7,
                     width: 76,
                     sectionColor: accentColor,
                   ),
