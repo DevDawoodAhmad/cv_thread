@@ -3,6 +3,7 @@ import 'package:sqflite/sqflite.dart';
 import '../../domain/models/bullet.dart';
 import '../../domain/models/entry.dart';
 import '../../domain/models/personal_details.dart';
+import '../../domain/models/resume.dart';
 import '../../domain/models/resume_editor_data.dart';
 import '../../domain/models/section.dart';
 import '../../domain/repositories/resume_editor_repository.dart';
@@ -15,6 +16,19 @@ class SqliteResumeEditorRepository implements ResumeEditorRepository {
   const SqliteResumeEditorRepository(this._database);
 
   final Database _database;
+
+  @override
+  Future<Resume> updateResume(Resume resume) async {
+    final id = resume.id;
+    if (id == null || await ResumeDao(_database).update(resume) == 0) {
+      throw StateError('The resume could not be updated.');
+    }
+    final updated = await ResumeDao(_database).getById(id);
+    if (updated == null) {
+      throw StateError('The updated resume could not be loaded.');
+    }
+    return updated;
+  }
 
   @override
   Future<ResumeEditorData> load(int resumeId) {

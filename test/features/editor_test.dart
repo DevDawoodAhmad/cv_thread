@@ -286,7 +286,7 @@ Future<void> _mountEditor(
 }
 
 class _MemoryResumeEditorRepository implements ResumeEditorRepository {
-  final Resume resume = const Resume(
+  Resume resume = const Resume(
     id: _testResumeId,
     title: 'Editor test resume',
     templateId: 'editorial',
@@ -353,6 +353,12 @@ class _MemoryResumeEditorRepository implements ResumeEditorRepository {
           ),
       ],
     );
+  }
+
+  @override
+  Future<Resume> updateResume(Resume updated) async {
+    resume = updated;
+    return updated;
   }
 
   @override

@@ -1,10 +1,13 @@
 import '../models/bullet.dart';
 import '../models/entry.dart';
 import '../models/personal_details.dart';
+import '../models/resume.dart';
 import '../models/resume_editor_data.dart';
 
 abstract interface class ResumeEditorRepository {
   Future<ResumeEditorData> load(int resumeId);
+
+  Future<Resume> updateResume(Resume resume);
 
   Future<Entry> addEntry(Entry entry);
 

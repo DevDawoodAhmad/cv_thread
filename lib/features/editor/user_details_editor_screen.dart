@@ -8,6 +8,7 @@ import '../../domain/models/entry.dart';
 import '../../domain/models/personal_details.dart';
 import '../../domain/models/resume_editor_data.dart';
 import '../smart_phrases/smart_phrase_bank_sheet.dart';
+import '../templates/template_selection_screen.dart';
 import 'presentation/editor_providers.dart';
 
 const _stepNames = ['Personal', 'Education', 'Experience', 'Skills', 'Extras'];
@@ -490,20 +491,10 @@ class _UserDetailsEditorScreenState
       if (_currentStep < _stepNames.length - 1) {
         setState(() => _currentStep++);
       } else {
-        await showDialog<void>(
-          context: context,
-          builder: (context) => AlertDialog(
-            backgroundColor: AppColors.surface,
-            title: const Text('Details saved'),
-            content: const Text(
-              'Your CV details are saved. Template selection is coming next.',
-            ),
-            actions: [
-              FilledButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Done'),
-              ),
-            ],
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (context) =>
+                TemplateSelectionScreen(resumeId: widget.resumeId),
           ),
         );
       }

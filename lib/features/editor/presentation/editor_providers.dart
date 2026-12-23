@@ -6,6 +6,7 @@ import '../../../data/repositories/sqlite_resume_editor_repository.dart';
 import '../../../domain/models/bullet.dart';
 import '../../../domain/models/entry.dart';
 import '../../../domain/models/personal_details.dart';
+import '../../../domain/models/resume.dart';
 import '../../../domain/models/resume_editor_data.dart';
 import '../../../domain/repositories/bullet_library_repository.dart';
 import '../../../domain/repositories/resume_editor_repository.dart';
@@ -122,6 +123,27 @@ class ResumeEditorNotifier extends AsyncNotifier<ResumeEditorData> {
     );
   }
 
+  Future<void> updateResumeStyle({
+    String? templateId,
+    String? accentColor,
+    String? headingFont,
+    String? bodyFont,
+  }) async {
+    final current = _currentData().resume;
+    final updated = current.copyWith(
+      templateId: templateId,
+      accentColor: accentColor,
+      headingFont: headingFont,
+      bodyFont: bodyFont,
+      updatedAt: DateTime.now().toUtc().toIso8601String(),
+    );
+    if (_styleEquals(current, updated)) {
+      return;
+    }
+    await _mutate<Resume>((repository) => repository.updateResume(updated));
+    ref.invalidate(resumesListProvider);
+  }
+
   Future<void> reorderSections(List<int> sectionIds) {
     return _mutate(
       (repository) => repository.reorderSections(resumeId, sectionIds),
@@ -167,5 +189,12 @@ class ResumeEditorNotifier extends AsyncNotifier<ResumeEditorData> {
       }
     }
     throw StateError('Entry $entryId does not exist in this resume.');
+  }
+
+  bool _styleEquals(Resume first, Resume second) {
+    return first.templateId == second.templateId &&
+        first.accentColor == second.accentColor &&
+        first.headingFont == second.headingFont &&
+        first.bodyFont == second.bodyFont;
   }
 }
