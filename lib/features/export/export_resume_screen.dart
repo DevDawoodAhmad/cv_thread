@@ -1,0 +1,321 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:printing/printing.dart';
+
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../../domain/models/resume_editor_data.dart';
+import '../editor/presentation/editor_providers.dart';
+import '../smart_phrases/ats_checker_screen.dart';
+import 'services/resume_pdf_generator.dart';
+
+class ExportResumeScreen extends ConsumerStatefulWidget {
+  const ExportResumeScreen({required this.resumeId, super.key});
+
+  final int resumeId;
+
+  @override
+  ConsumerState<ExportResumeScreen> createState() => _ExportResumeScreenState();
+}
+
+class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen> {
+  String? _filename;
+  bool _isExporting = false;
+  final _generator = const ResumePdfGenerator();
+
+  @override
+  Widget build(BuildContext context) {
+    final editor = ref.watch(resumeEditorProvider(widget.resumeId));
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: const Text('Export'),
+        backgroundColor: AppColors.background,
+        surfaceTintColor: Colors.transparent,
+      ),
+      body: editor.when(
+        loading: () => const Center(
+          child: CircularProgressIndicator(color: AppColors.primary),
+        ),
+        error: (error, stackTrace) => _ExportError(
+          error: error,
+          onRetry: () =>
+              ref.read(resumeEditorProvider(widget.resumeId).notifier).reload(),
+        ),
+        data: (data) => _buildExportOptions(data),
+      ),
+    );
+  }
+
+  Widget _buildExportOptions(ResumeEditorData data) {
+    final defaultFilename = ResumePdfGenerator.sanitizeFilename(
+      data.resume.title,
+    );
+    final filename = ResumePdfGenerator.sanitizeFilename(
+      _filename ?? defaultFilename,
+    );
+
+    return ListView(
+      padding: const EdgeInsets.all(AppTheme.horizontalScreenInset),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: AppColors.raisedSurface,
+            borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: const Color(0x332DD4BF),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: const Icon(
+                      Icons.description_outlined,
+                      color: AppColors.primary,
+                      size: 28,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Your CV is ready',
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(
+                                color: AppColors.primaryText,
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'A4 PDF with selectable text',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: AppColors.secondaryText),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              Text(
+                'File name',
+                style: Theme.of(
+                  context,
+                ).textTheme.labelLarge?.copyWith(color: AppColors.primaryText),
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                key: const ValueKey('export_filename'),
+                initialValue: defaultFilename,
+                onChanged: (value) => setState(() => _filename = value),
+                textInputAction: TextInputAction.done,
+                decoration: InputDecoration(
+                  filled: true,
+                  fillColor: AppColors.surface,
+                  suffixText: '.pdf',
+                  hintText: 'my_resume',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            key: const ValueKey('export_primary_action'),
+            onPressed: _isExporting
+                ? null
+                : () => _primaryExport(data, filename),
+            style: FilledButton.styleFrom(shape: const StadiumBorder()),
+            icon: _isExporting
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppColors.background,
+                    ),
+                  )
+                : const Icon(Icons.picture_as_pdf_outlined),
+            label: Text(kIsWeb ? 'Download PDF' : 'Save & Preview PDF'),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _isExporting ? null : () => _share(data, filename),
+                icon: const Icon(Icons.share_outlined),
+                label: const Text('Share'),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _isExporting
+                    ? null
+                    : () => _printOrSave(data, filename),
+                icon: const Icon(Icons.print_outlined),
+                label: const Text('Print / Save'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        Material(
+          color: const Color(0x2EFF7A66),
+          borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+          child: InkWell(
+            key: const ValueKey('export_ats_banner'),
+            borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+            onTap: () => Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(
+                builder: (context) =>
+                    AtsCheckerScreen(initialResumeId: widget.resumeId),
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.fact_check_outlined,
+                    color: AppColors.aiAccent,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Cover Letter / ATS Checklist',
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(
+                                color: AppColors.primaryText,
+                                fontWeight: FontWeight.w600,
+                              ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Review your CV with offline, rule-based checks.',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: AppColors.secondaryText),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.aiAccent,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        const Text(
+          'Generated on this device. No account or paid AI service required.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: AppColors.secondaryText, fontSize: 12),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _primaryExport(ResumeEditorData data, String filename) async {
+    await _runExport(() async {
+      if (kIsWeb) {
+        final bytes = await _generator.buildPdf(data);
+        await Printing.sharePdf(bytes: bytes, filename: '$filename.pdf');
+      } else {
+        await Printing.layoutPdf(
+          name: '$filename.pdf',
+          onLayout: (_) => _generator.buildPdf(data),
+        );
+      }
+    });
+  }
+
+  Future<void> _printOrSave(ResumeEditorData data, String filename) async {
+    await _runExport(() async {
+      await Printing.layoutPdf(
+        name: '$filename.pdf',
+        onLayout: (_) => _generator.buildPdf(data),
+      );
+    });
+  }
+
+  Future<void> _share(ResumeEditorData data, String filename) async {
+    await _runExport(() async {
+      final bytes = await _generator.buildPdf(data);
+      await Printing.sharePdf(bytes: bytes, filename: '$filename.pdf');
+    });
+  }
+
+  Future<void> _runExport(Future<void> Function() action) async {
+    if (_isExporting) {
+      return;
+    }
+    setState(() => _isExporting = true);
+    try {
+      await action();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Could not export PDF: $error')));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isExporting = false);
+      }
+    }
+  }
+}
+
+class _ExportError extends StatelessWidget {
+  const _ExportError({required this.error, required this.onRetry});
+
+  final Object error;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Could not load this CV: $error',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.secondaryText),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: onRetry, child: const Text('Retry')),
+          ],
+        ),
+      ),
+    );
+  }
+}

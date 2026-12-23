@@ -5,7 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/cv_typography.dart';
 import '../../domain/models/resume_editor_data.dart';
 import '../editor/presentation/editor_providers.dart';
-import '../export/export_placeholder_screen.dart';
+import '../export/export_resume_screen.dart';
 import '../templates/template_catalog.dart';
 import '../templates/widgets/template_miniature.dart';
 import 'widgets/resume_document_preview.dart';
@@ -56,9 +56,8 @@ class _ResumePreviewScreenState extends ConsumerState<ResumePreviewScreen> {
                   ? null
                   : () => Navigator.of(context).push<void>(
                       MaterialPageRoute(
-                        builder: (context) => ExportPlaceholderScreen(
-                          resumeTitle: data.resume.title,
-                        ),
+                        builder: (context) =>
+                            ExportResumeScreen(resumeId: widget.resumeId),
                       ),
                     ),
               style: TextButton.styleFrom(

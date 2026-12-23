@@ -1,0 +1,393 @@
+import 'dart:typed_data';
+
+import 'package:cv_thread/core/theme/app_theme.dart';
+import 'package:cv_thread/domain/models/bullet.dart';
+import 'package:cv_thread/domain/models/entry.dart';
+import 'package:cv_thread/domain/models/personal_details.dart';
+import 'package:cv_thread/domain/models/resume.dart';
+import 'package:cv_thread/domain/models/resume_editor_data.dart';
+import 'package:cv_thread/domain/models/section.dart';
+import 'package:cv_thread/domain/repositories/resume_editor_repository.dart';
+import 'package:cv_thread/features/editor/presentation/editor_providers.dart';
+import 'package:cv_thread/features/export/export_resume_screen.dart';
+import 'package:cv_thread/features/export/services/resume_pdf_generator.dart';
+import 'package:cv_thread/features/smart_phrases/ats_checker_screen.dart';
+import 'package:cv_thread/features/smart_phrases/services/ats_checker.dart';
+import 'package:cv_thread/features/smart_phrases/smart_tools_screen.dart';
+import 'package:cv_thread/features/resumes_list/presentation/resumes_providers.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+const _resumeId = 91;
+
+void main() {
+  test(
+    'builds a selectable-text A4 PDF from the saved resume hierarchy',
+    () async {
+      final bytes = await const ResumePdfGenerator().buildPdf(
+        _completeResume(),
+      );
+
+      expect(bytes, isA<Uint8List>());
+      expect(bytes, isNotEmpty);
+      expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+    },
+  );
+
+  test('builds supported layouts with an invalid accent fallback', () async {
+    for (final templateId in ['modern', 'minimal', 'classic']) {
+      final source = _completeResume();
+      final document = ResumeEditorData(
+        resume: source.resume.copyWith(
+          templateId: templateId,
+          accentColor: 'not-a-color',
+        ),
+        sections: source.sections,
+      );
+      final bytes = await const ResumePdfGenerator().buildPdf(document);
+
+      expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+    }
+  });
+
+  test('sanitizes PDF filenames for local save and share actions', () {
+    expect(
+      ResumePdfGenerator.sanitizeFilename('../Jane / Doe?.pdf'),
+      'Jane_Doe',
+    );
+    expect(ResumePdfGenerator.sanitizeFilename('   '), 'resume');
+  });
+
+  test('complete resume scores higher and missing content is actionable', () {
+    const checker = AtsChecker();
+    final completeReport = checker.evaluate(_completeResume());
+    final minimalReport = checker.evaluate(_minimalResume());
+
+    expect(completeReport.score, greaterThan(minimalReport.score));
+    expect(completeReport.score, completeReport.maximumScore);
+    expect(
+      minimalReport.suggestions.map((check) => check.title),
+      containsAll([
+        'Experience section',
+        'Education section',
+        'Skills section',
+        'Quantified impact',
+      ]),
+    );
+    expect(
+      minimalReport.suggestions
+          .firstWhere((check) => check.title == 'Quantified impact')
+          .suggestion,
+      contains('number'),
+    );
+  });
+
+  testWidgets('Tools ATS card opens the offline saved-resume checklist', (
+    tester,
+  ) async {
+    final resume = _completeResume().resume;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          resumesListProvider.overrideWith(
+            () => _MemoryResumesListNotifier([resume]),
+          ),
+          resumeEditorRepositoryProvider.overrideWith(
+            (ref) async => _MemoryResumeEditorRepository(_completeResume()),
+          ),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.dark,
+          home: const SmartToolsScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Cover Letter / ATS Checker'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AtsCheckerScreen), findsOneWidget);
+    expect(find.text('ATS Checklist'), findsOneWidget);
+    expect(find.text('ATS readiness'), findsOneWidget);
+    expect(find.text('Quantified impact'), findsOneWidget);
+    expect(find.text('100'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Export screen sanitizes its filename and opens its ATS link', (
+    tester,
+  ) async {
+    final document = _completeResume();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          resumesListProvider.overrideWith(
+            () => _MemoryResumesListNotifier([document.resume]),
+          ),
+          resumeEditorRepositoryProvider.overrideWith(
+            (ref) async => _MemoryResumeEditorRepository(document),
+          ),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.dark,
+          home: const ExportResumeScreen(resumeId: _resumeId),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Your CV is ready'), findsOneWidget);
+    expect(
+      tester
+          .widget<TextFormField>(find.byKey(const ValueKey('export_filename')))
+          .initialValue,
+      'Ada_Lovelace_CV',
+    );
+    await tester.ensureVisible(find.byKey(const ValueKey('export_ats_banner')));
+    await tester.tap(find.byKey(const ValueKey('export_ats_banner')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AtsCheckerScreen), findsOneWidget);
+    expect(find.text('ATS Checklist'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}
+
+ResumeEditorData _completeResume() {
+  final resume = const Resume(
+    id: _resumeId,
+    title: 'Ada Lovelace CV',
+    templateId: 'modern',
+    accentColor: '#0E9488',
+    headingFont: 'Lora',
+    bodyFont: 'Inter',
+    updatedAt: '2026-12-24T00:00:00.000Z',
+    createdAt: '2026-12-24T00:00:00.000Z',
+  );
+  final sections = [
+    Section(
+      id: 1,
+      resumeId: _resumeId,
+      type: 'personal',
+      title: 'Personal',
+      sortOrder: 0,
+      isVisible: true,
+    ),
+    Section(
+      id: 2,
+      resumeId: _resumeId,
+      type: 'experience',
+      title: 'Experience',
+      sortOrder: 1,
+      isVisible: true,
+    ),
+    Section(
+      id: 3,
+      resumeId: _resumeId,
+      type: 'education',
+      title: 'Education',
+      sortOrder: 2,
+      isVisible: true,
+    ),
+    Section(
+      id: 4,
+      resumeId: _resumeId,
+      type: 'skills',
+      title: 'Skills',
+      sortOrder: 3,
+      isVisible: true,
+    ),
+    Section(
+      id: 5,
+      resumeId: _resumeId,
+      type: 'extras',
+      title: 'Projects',
+      sortOrder: 4,
+      isVisible: true,
+    ),
+  ];
+  final personal = Entry(
+    id: 1,
+    sectionId: 1,
+    title: 'Ada Lovelace',
+    subtitle: 'Software Engineer',
+    location: 'London, UK',
+    isCurrent: false,
+    sortOrder: 0,
+  );
+  final experience = Entry(
+    id: 2,
+    sectionId: 2,
+    title: 'Senior Engineer',
+    subtitle: 'Analytical Engines Ltd',
+    location: 'London',
+    startDate: '2022',
+    isCurrent: true,
+    sortOrder: 0,
+  );
+  final education = Entry(
+    id: 3,
+    sectionId: 3,
+    title: 'BSc Computer Science',
+    subtitle: 'University of London',
+    isCurrent: false,
+    sortOrder: 0,
+  );
+  final skills = Entry(
+    id: 4,
+    sectionId: 4,
+    title: 'Dart and Flutter',
+    isCurrent: false,
+    sortOrder: 0,
+  );
+  final project = Entry(
+    id: 5,
+    sectionId: 5,
+    title: 'Analytics Platform',
+    isCurrent: false,
+    sortOrder: 0,
+  );
+
+  return ResumeEditorData(
+    resume: resume,
+    sections: [
+      ResumeEditorSection(
+        section: sections[0],
+        entries: [
+          ResumeEditorEntry(
+            entry: personal,
+            bullets: const [
+              Bullet(
+                id: 1,
+                entryId: 1,
+                content: 'Email: ada@example.com',
+                sortOrder: 0,
+              ),
+              Bullet(
+                id: 2,
+                entryId: 1,
+                content: 'Phone: +44 20 1234 5678',
+                sortOrder: 1,
+              ),
+              Bullet(
+                id: 3,
+                entryId: 1,
+                content:
+                    'Summary: Builds reliable software for complex workflows.',
+                sortOrder: 2,
+              ),
+            ],
+          ),
+        ],
+      ),
+      ResumeEditorSection(
+        section: sections[1],
+        entries: [
+          ResumeEditorEntry(
+            entry: experience,
+            bullets: const [
+              Bullet(
+                id: 4,
+                entryId: 2,
+                content:
+                    'Built API services for 120,000 users and reduced latency by 35%.',
+                sortOrder: 0,
+              ),
+              Bullet(
+                id: 5,
+                entryId: 2,
+                content:
+                    'Led a team of six engineers to deliver reliable releases every month.',
+                sortOrder: 1,
+              ),
+            ],
+          ),
+        ],
+      ),
+      ResumeEditorSection(
+        section: sections[2],
+        entries: [ResumeEditorEntry(entry: education, bullets: const [])],
+      ),
+      ResumeEditorSection(
+        section: sections[3],
+        entries: [ResumeEditorEntry(entry: skills, bullets: const [])],
+      ),
+      ResumeEditorSection(
+        section: sections[4],
+        entries: [
+          ResumeEditorEntry(
+            entry: project,
+            bullets: const [
+              Bullet(
+                id: 6,
+                entryId: 5,
+                content: 'Automated reporting and saved 12 hours per week.',
+                sortOrder: 0,
+              ),
+            ],
+          ),
+        ],
+      ),
+    ],
+  );
+}
+
+ResumeEditorData _minimalResume() {
+  final complete = _completeResume();
+  return ResumeEditorData(
+    resume: complete.resume,
+    sections: [
+      for (final section in complete.sections)
+        ResumeEditorSection(section: section.section, entries: const []),
+    ],
+  );
+}
+
+class _MemoryResumesListNotifier extends ResumesListNotifier {
+  _MemoryResumesListNotifier(this.resumes);
+
+  final List<Resume> resumes;
+
+  @override
+  Future<List<Resume>> build() async => resumes;
+}
+
+class _MemoryResumeEditorRepository implements ResumeEditorRepository {
+  _MemoryResumeEditorRepository(this.data);
+
+  final ResumeEditorData data;
+
+  @override
+  Future<ResumeEditorData> load(int resumeId) async => data;
+
+  @override
+  Future<Resume> updateResume(Resume resume) => throw UnimplementedError();
+
+  @override
+  Future<Entry> addEntry(Entry entry) => throw UnimplementedError();
+
+  @override
+  Future<Entry> updateEntry(Entry entry) => throw UnimplementedError();
+
+  @override
+  Future<void> deleteEntry(int entryId) => throw UnimplementedError();
+
+  @override
+  Future<Bullet> addBullet(Bullet bullet) => throw UnimplementedError();
+
+  @override
+  Future<Bullet> updateBullet(Bullet bullet) => throw UnimplementedError();
+
+  @override
+  Future<void> deleteBullet(int bulletId) => throw UnimplementedError();
+
+  @override
+  Future<void> savePersonalDetails(int resumeId, PersonalDetails details) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> reorderSections(int resumeId, List<int> sectionIds) =>
+      throw UnimplementedError();
+}

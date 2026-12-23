@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import 'ats_checker_screen.dart';
 import 'smart_phrase_bank_sheet.dart';
 
 class SmartToolsScreen extends StatelessWidget {
@@ -53,11 +54,16 @@ class SmartToolsScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 14),
-            const _ToolCard(
+            _ToolCard(
               icon: Icons.fact_check_outlined,
               title: 'Cover Letter / ATS Checker',
               description:
-                  'Review your wording and check for common ATS-friendly details.',
+                  'Run an offline checklist for common ATS-friendly details.',
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (context) => const AtsCheckerScreen(),
+                ),
+              ),
             ),
             const SizedBox(height: 20),
             Container(
