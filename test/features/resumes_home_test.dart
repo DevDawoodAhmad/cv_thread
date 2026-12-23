@@ -5,6 +5,7 @@ import 'package:cv_thread/domain/repositories/resume_repository.dart';
 import 'package:cv_thread/features/onboarding/onboarding_screen.dart';
 import 'package:cv_thread/features/resumes_list/presentation/resumes_providers.dart';
 import 'package:cv_thread/features/resumes_list/resumes_home_screen.dart';
+import 'package:cv_thread/features/shell/main_shell_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,7 +26,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('No resumes yet'), findsOneWidget);
-    await tester.tap(find.text('Create Resume'));
+    await tester.tap(find.text('Create a new CV'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Product Designer');
     await tester.tap(find.widgetWithText(FilledButton, 'Create'));
@@ -51,17 +52,17 @@ void main() {
           initialRoute: '/onboarding',
           routes: {
             '/onboarding': (context) => const OnboardingScreen(),
-            '/home': (context) => const ResumesHomeScreen(),
+            '/home': (context) => const MainShellScreen(),
           },
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Get Started'));
+    await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();
 
-    expect(find.text('My Resumes'), findsOneWidget);
+    expect(find.text('Good evening'), findsOneWidget);
     expect(find.text('Welcome back'), findsNothing);
   });
 }

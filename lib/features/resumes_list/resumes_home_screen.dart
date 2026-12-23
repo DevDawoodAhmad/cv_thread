@@ -4,10 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/models/resume.dart';
+import '../editor/editor_placeholder_screen.dart';
 import 'presentation/resumes_providers.dart';
 
 class ResumesHomeScreen extends ConsumerStatefulWidget {
-  const ResumesHomeScreen({super.key});
+  const ResumesHomeScreen({this.onOpenProfile, this.onOpenTools, super.key});
+
+  final VoidCallback? onOpenProfile;
+  final VoidCallback? onOpenTools;
 
   @override
   ConsumerState<ResumesHomeScreen> createState() => _ResumesHomeScreenState();
@@ -27,45 +31,57 @@ class _ResumesHomeScreenState extends ConsumerState<ResumesHomeScreen> {
     final resumes = ref.watch(resumesListProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('My Resumes'),
-        backgroundColor: AppColors.background,
-        surfaceTintColor: Colors.transparent,
-      ),
-      body: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppTheme.horizontalScreenInset,
-        ),
-        child: resumes.when(
-          loading: () => const Center(
-            child: CircularProgressIndicator(color: AppColors.primary),
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(
+            AppTheme.horizontalScreenInset,
+            12,
+            AppTheme.horizontalScreenInset,
+            28,
           ),
-          error: (error, stackTrace) => _LoadError(
-            message: error.toString(),
-            onRetry: () => ref.read(resumesListProvider.notifier).reload(),
-          ),
-          data: (items) => items.isEmpty
-              ? _EmptyState(onCreate: _createResume)
-              : _ResumeList(
-                  resumes: items,
-                  onTap: _openEditor,
-                  onRename: _renameResume,
-                  onDuplicate: _duplicateResume,
-                  onDelete: _confirmDelete,
+          children: [
+            _HomeHeader(onOpenProfile: widget.onOpenProfile),
+            const SizedBox(height: 22),
+            _CreateHeroCard(onCreate: _createResume),
+            const SizedBox(height: 24),
+            _SectionHeading(
+              title: 'Smart tools',
+              actionLabel: 'See all',
+              onAction: widget.onOpenTools,
+            ),
+            const SizedBox(height: 12),
+            _SmartToolsRow(onOpenTools: widget.onOpenTools),
+            const SizedBox(height: 26),
+            _SectionHeading(
+              title: 'My Collections',
+              actionLabel: null,
+              onAction: null,
+            ),
+            const SizedBox(height: 12),
+            resumes.when(
+              loading: () => const Padding(
+                padding: EdgeInsets.symmetric(vertical: 28),
+                child: Center(
+                  child: CircularProgressIndicator(color: AppColors.primary),
                 ),
-        ),
-      ),
-      floatingActionButton: resumes.maybeWhen(
-        data: (items) => items.isEmpty
-            ? null
-            : FloatingActionButton.extended(
-                onPressed: _createResume,
-                backgroundColor: AppColors.primary,
-                foregroundColor: AppColors.background,
-                icon: const Icon(Icons.add),
-                label: const Text('Create Resume'),
               ),
-        orElse: () => null,
+              error: (error, stackTrace) => _LoadError(
+                message: error.toString(),
+                onRetry: () => ref.read(resumesListProvider.notifier).reload(),
+              ),
+              data: (items) => items.isEmpty
+                  ? _EmptyState(onCreate: _createResume)
+                  : _ResumeList(
+                      resumes: items,
+                      onTap: _openEditor,
+                      onRename: _renameResume,
+                      onDuplicate: _duplicateResume,
+                      onDelete: _confirmDelete,
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -177,7 +193,223 @@ class _ResumesHomeScreenState extends ConsumerState<ResumesHomeScreen> {
   Future<void> _openEditor(Resume resume) async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (context) => _EditorPlaceholderScreen(title: resume.title),
+        builder: (context) => EditorPlaceholderScreen(title: resume.title),
+      ),
+    );
+  }
+}
+
+class _HomeHeader extends StatelessWidget {
+  const _HomeHeader({required this.onOpenProfile});
+
+  final VoidCallback? onOpenProfile;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Good evening',
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  color: AppColors.primaryText,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Ready to shape your next opportunity?',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: AppColors.secondaryText),
+              ),
+            ],
+          ),
+        ),
+        IconButton(
+          tooltip: 'Profile',
+          onPressed: onOpenProfile,
+          style: IconButton.styleFrom(
+            backgroundColor: AppColors.raisedSurface,
+            foregroundColor: AppColors.primary,
+            fixedSize: const Size(48, 48),
+          ),
+          icon: const Icon(Icons.person_outline_rounded),
+        ),
+      ],
+    );
+  }
+}
+
+class _CreateHeroCard extends StatelessWidget {
+  const _CreateHeroCard({required this.onCreate});
+
+  final VoidCallback onCreate;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.teal,
+      borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+      child: InkWell(
+        onTap: onCreate,
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Create a new CV',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Start with a few details. We’ll take it from there.',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Colors.white.withValues(alpha: 0.88),
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 14),
+              Container(
+                width: 46,
+                height: 46,
+                decoration: const BoxDecoration(
+                  color: AppColors.primary,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.arrow_forward_rounded,
+                  color: AppColors.background,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionHeading extends StatelessWidget {
+  const _SectionHeading({
+    required this.title,
+    required this.actionLabel,
+    required this.onAction,
+  });
+
+  final String title;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              color: AppColors.primaryText,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        if (actionLabel != null)
+          TextButton(onPressed: onAction, child: Text(actionLabel!)),
+      ],
+    );
+  }
+}
+
+class _SmartToolsRow extends StatelessWidget {
+  const _SmartToolsRow({required this.onOpenTools});
+
+  final VoidCallback? onOpenTools;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: _SmartToolCard(
+            icon: Icons.format_quote_rounded,
+            label: 'Smart Phrase Bank',
+            onTap: onOpenTools,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: _SmartToolCard(
+            icon: Icons.fact_check_outlined,
+            label: 'Cover Letter / ATS Checker',
+            onTap: onOpenTools,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SmartToolCard extends StatelessWidget {
+  const _SmartToolCard({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.raisedSurface,
+      borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: const Color(0x33FF7A66),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(icon, color: AppColors.aiAccent, size: 21),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  color: AppColors.primaryText,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -261,6 +493,8 @@ class _ResumeList extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView.separated(
       padding: const EdgeInsets.only(top: 16, bottom: 96),
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
       itemCount: resumes.length,
       separatorBuilder: (context, index) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
@@ -277,77 +511,84 @@ class _ResumeList extends StatelessWidget {
             onTap: () => onTap(resume),
             child: Padding(
               padding: const EdgeInsets.all(AppTheme.rowPadding),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      color: _parseAccentColor(resume.accentColor),
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          resume.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(
-                                color: AppColors.primaryText,
-                                fontWeight: FontWeight.w600,
-                              ),
-                        ),
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 8,
-                          crossAxisAlignment: WrapCrossAlignment.center,
+                  Row(
+                    children: [
+                      _MiniResumeThumbnail(
+                        accentColor: _parseAccentColor(resume.accentColor),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            Text(
+                              resume.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(
+                                    color: AppColors.primaryText,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                            ),
+                            const SizedBox(height: 6),
                             _TemplateTag(templateId: resume.templateId),
+                            const SizedBox(height: 6),
                             Text(
                               _formatUpdatedAt(resume.updatedAt),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(color: AppColors.secondaryText),
                             ),
                           ],
                         ),
-                      ],
-                    ),
-                  ),
-                  PopupMenuButton<_ResumeAction>(
-                    tooltip: 'Resume actions',
-                    icon: const Icon(
-                      Icons.more_vert,
-                      color: AppColors.secondaryText,
-                    ),
-                    onSelected: (action) {
-                      switch (action) {
-                        case _ResumeAction.rename:
-                          onRename(resume);
-                        case _ResumeAction.duplicate:
-                          onDuplicate(resume);
-                        case _ResumeAction.delete:
-                          onDelete(resume);
-                      }
-                    },
-                    itemBuilder: (context) => const [
-                      PopupMenuItem(
-                        value: _ResumeAction.rename,
-                        child: Text('Rename'),
                       ),
-                      PopupMenuItem(
-                        value: _ResumeAction.duplicate,
-                        child: Text('Duplicate'),
-                      ),
-                      PopupMenuItem(
-                        value: _ResumeAction.delete,
-                        child: Text('Delete'),
+                      PopupMenuButton<_ResumeAction>(
+                        tooltip: 'Resume actions',
+                        icon: const Icon(
+                          Icons.more_vert,
+                          color: AppColors.secondaryText,
+                        ),
+                        onSelected: (action) {
+                          switch (action) {
+                            case _ResumeAction.rename:
+                              onRename(resume);
+                            case _ResumeAction.duplicate:
+                              onDuplicate(resume);
+                            case _ResumeAction.delete:
+                              onDelete(resume);
+                          }
+                        },
+                        itemBuilder: (context) => const [
+                          PopupMenuItem(
+                            value: _ResumeAction.rename,
+                            child: Text('Rename'),
+                          ),
+                          PopupMenuItem(
+                            value: _ResumeAction.duplicate,
+                            child: Text('Duplicate'),
+                          ),
+                          PopupMenuItem(
+                            value: _ResumeAction.delete,
+                            child: Text('Delete'),
+                          ),
+                        ],
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 12),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: LinearProgressIndicator(
+                      value: 0.68,
+                      minHeight: 4,
+                      color: AppColors.primary,
+                      backgroundColor: AppColors.surface,
+                    ),
                   ),
                 ],
               ),
@@ -355,6 +596,54 @@ class _ResumeList extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _MiniResumeThumbnail extends StatelessWidget {
+  const _MiniResumeThumbnail({required this.accentColor});
+
+  final Color accentColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 44,
+      height: 58,
+      padding: const EdgeInsets.all(7),
+      decoration: BoxDecoration(
+        color: AppColors.resumePage,
+        borderRadius: BorderRadius.circular(5),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x22000000),
+            blurRadius: 4,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            height: 4,
+            width: 20,
+            decoration: BoxDecoration(
+              color: accentColor,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(height: 5),
+          for (var index = 0; index < 4; index++) ...[
+            Container(
+              height: 2,
+              width: index.isEven ? 28 : 23,
+              color: const Color(0xFFB8BEBD),
+            ),
+            const SizedBox(height: 4),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -413,25 +702,6 @@ class _LoadError extends StatelessWidget {
           const SizedBox(height: 16),
           FilledButton(onPressed: onRetry, child: const Text('Retry')),
         ],
-      ),
-    );
-  }
-}
-
-class _EditorPlaceholderScreen extends StatelessWidget {
-  const _EditorPlaceholderScreen({required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Editor')),
-      body: Center(
-        child: Text(
-          'Editor for $title will be added in a later slice.',
-          textAlign: TextAlign.center,
-        ),
       ),
     );
   }

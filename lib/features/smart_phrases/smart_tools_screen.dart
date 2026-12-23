@@ -1,0 +1,133 @@
+import 'package:flutter/material.dart';
+
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+
+class SmartToolsScreen extends StatelessWidget {
+  const SmartToolsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(AppTheme.horizontalScreenInset),
+          children: [
+            Text(
+              'Smart Tools',
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                color: AppColors.primaryText,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Practical guidance to make your application stand out.',
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: AppColors.secondaryText),
+            ),
+            const SizedBox(height: 24),
+            const _ToolCard(
+              icon: Icons.format_quote_rounded,
+              title: 'Smart Phrase Bank',
+              description:
+                  'Find strong, role-focused action phrases for your experience.',
+            ),
+            const SizedBox(height: 14),
+            const _ToolCard(
+              icon: Icons.fact_check_outlined,
+              title: 'Cover Letter / ATS Checker',
+              description:
+                  'Review your wording and check for common ATS-friendly details.',
+            ),
+            const SizedBox(height: 20),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+              ),
+              child: const Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.offline_bolt_outlined, color: AppColors.aiAccent),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Works offline with local SQLite data. \$0/month — no paid AI APIs or runtime keys.',
+                      style: TextStyle(
+                        color: AppColors.secondaryText,
+                        height: 1.45,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ToolCard extends StatelessWidget {
+  const _ToolCard({
+    required this.icon,
+    required this.title,
+    required this.description,
+  });
+
+  final IconData icon;
+  final String title;
+  final String description;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.raisedSurface,
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: const Color(0x33FF7A66),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Icon(icon, color: AppColors.aiAccent, size: 25),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: AppColors.primaryText,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  description,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.secondaryText,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

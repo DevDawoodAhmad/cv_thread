@@ -56,18 +56,53 @@ class OnboardingScreen extends StatelessWidget {
                   height: 1.5,
                 ),
               ),
+              const SizedBox(height: 24),
+              const _PageIndicator(),
               const Spacer(flex: 2),
               FilledButton(
                 onPressed: () {
                   Navigator.of(context).pushReplacementNamed('/home');
                 },
-                child: const Text('Get Started'),
+                child: const Text('Get started'),
               ),
               const SizedBox(height: 20),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class _PageIndicator extends StatelessWidget {
+  const _PageIndicator();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Container(
+          width: 18,
+          height: 6,
+          decoration: BoxDecoration(
+            color: AppColors.primary,
+            borderRadius: BorderRadius.circular(999),
+          ),
+        ),
+        const SizedBox(width: 6),
+        for (var index = 0; index < 2; index++) ...[
+          Container(
+            width: 6,
+            height: 6,
+            decoration: const BoxDecoration(
+              color: AppColors.raisedSurface,
+              shape: BoxShape.circle,
+            ),
+          ),
+          if (index == 0) const SizedBox(width: 6),
+        ],
+      ],
     );
   }
 }

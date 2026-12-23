@@ -27,22 +27,23 @@ class ResumesListNotifier extends AsyncNotifier<List<Resume>> {
     return repository.getAll();
   }
 
-  Future<void> createResume(String title) {
+  Future<void> createResume(String title) async {
+    await createResumeAndReturn(title);
+  }
+
+  Future<Resume?> createResumeAndReturn(String title) async {
     final trimmedTitle = _requireTitle(title);
     final timestamp = _now();
-    return _mutate((repository) async {
-      await repository.createWithDefaultSections(
-        Resume(
-          title: trimmedTitle,
-          templateId: 'editorial',
-          accentColor: '#0E9488',
-          headingFont: CvTypography.defaultHeadingFamily,
-          bodyFont: CvTypography.defaultBodyFamily,
-          updatedAt: timestamp,
-          createdAt: timestamp,
-        ),
+    Resume? created;
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() async {
+      final repository = await ref.read(resumeRepositoryProvider.future);
+      created = await repository.createWithDefaultSections(
+        _newResume(trimmedTitle, timestamp),
       );
+      return repository.getAll();
     });
+    return state.hasError ? null : created;
   }
 
   Future<void> renameResume(int resumeId, String title) {
@@ -106,4 +107,16 @@ class ResumesListNotifier extends AsyncNotifier<List<Resume>> {
   }
 
   String _now() => DateTime.now().toUtc().toIso8601String();
+
+  Resume _newResume(String title, String timestamp) {
+    return Resume(
+      title: title,
+      templateId: 'editorial',
+      accentColor: '#0E9488',
+      headingFont: CvTypography.defaultHeadingFamily,
+      bodyFont: CvTypography.defaultBodyFamily,
+      updatedAt: timestamp,
+      createdAt: timestamp,
+    );
+  }
 }
