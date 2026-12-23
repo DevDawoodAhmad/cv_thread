@@ -82,7 +82,7 @@ void main() {
         Entry(
           sectionId: sectionId,
           title: 'Mobile Engineer',
-          subtitle: 'CraftCV',
+          subtitle: 'Skill Studio',
           location: 'Remote',
           startDate: '2024-01',
           endDate: null,
@@ -159,7 +159,7 @@ void main() {
       Entry(
         sectionId: experienceSection.id!,
         title: 'Mobile Engineer',
-        subtitle: 'CraftCV',
+        subtitle: 'Skill Studio',
         location: 'Remote',
         startDate: '2024-01',
         endDate: null,

@@ -59,7 +59,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Get started'));
+    await tester.tap(find.byKey(const ValueKey('onboarding_skip')));
     await tester.pumpAndSettle();
 
     expect(find.text('Good evening'), findsOneWidget);

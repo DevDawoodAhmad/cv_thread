@@ -35,7 +35,7 @@ class ResumePdfGenerator {
   Future<Uint8List> buildPdf(ResumeEditorData document) async {
     final pdf = pw.Document(
       title: _safePdfText(document.resume.title),
-      author: 'CV Thread',
+      author: 'Skill Studio',
     );
     final accent = _parseAccent(document.resume.accentColor);
     final bodyFont = pw.Font.helvetica();
@@ -108,7 +108,7 @@ class ResumePdfGenerator {
           accent: accent,
           headingFont: headingFont,
           minimal: style == 'minimal',
-          classic: style == 'classic' || style == 'executive',
+          classic: style == 'classic',
         ),
       );
       for (final item in section.entries) {
@@ -159,12 +159,13 @@ class ResumePdfGenerator {
         ? null
         : _personalValue(personalEntry.bullets, 'Summary:');
     final isMinimal = document.resume.templateId.toLowerCase() == 'minimal';
-    final isClassic = const [
-      'classic',
-      'executive',
-    ].contains(document.resume.templateId.toLowerCase());
+    final isExecutive = document.resume.templateId.toLowerCase() == 'executive';
+    final isClassic = document.resume.templateId.toLowerCase() == 'classic';
     final darkHeaderText =
-        isMinimal || isClassic || _isLightAccent(document.resume.accentColor);
+        isMinimal ||
+        isClassic ||
+        isExecutive ||
+        _isLightAccent(document.resume.accentColor);
     final titleColor = darkHeaderText ? PdfColors.black : PdfColors.white;
     final secondaryColor = darkHeaderText ? PdfColors.grey800 : PdfColors.white;
     final header = pw.Column(
@@ -240,6 +241,22 @@ class ResumePdfGenerator {
             header,
             pw.SizedBox(height: 9),
             pw.Container(height: 1.5, color: accent),
+          ],
+        ),
+      );
+    }
+    if (isExecutive) {
+      return pw.Container(
+        width: double.infinity,
+        margin: const pw.EdgeInsets.only(bottom: 14),
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Container(height: 4, color: accent),
+            pw.SizedBox(height: 8),
+            header,
+            pw.SizedBox(height: 7),
+            pw.Container(height: 0.7, color: accent),
           ],
         ),
       );

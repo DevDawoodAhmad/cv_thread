@@ -45,11 +45,79 @@ class ResumeDocumentPreview extends StatelessWidget {
           padding: const EdgeInsets.all(22),
           child: switch (document.resume.templateId) {
             'minimal' => _buildMinimal(textStyle),
-            'classic' || 'executive' => _buildClassic(textStyle),
+            'classic' => _buildClassic(textStyle),
+            'executive' => _buildExecutive(textStyle),
             _ => _buildModern(textStyle),
           },
         ),
       ),
+    );
+  }
+
+  Widget _buildExecutive(_DocumentTextStyle style) {
+    final personal = document.sectionOf('personal');
+    final skills = document.sectionOf('skills');
+    final education = document.sectionOf('education');
+    final experience = document.sectionOf('experience');
+    final extras = document.sectionOf('extras');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          height: 7,
+          width: double.infinity,
+          margin: const EdgeInsets.only(bottom: 14),
+          color: style.accent,
+        ),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final sidebarWidth = constraints.maxWidth * 0.37;
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: sidebarWidth,
+                  padding: const EdgeInsets.all(9),
+                  decoration: const BoxDecoration(color: Color(0xFFF0F4F3)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _PersonalHeader(
+                        entry: _firstEntry(personal),
+                        style: style,
+                        centered: false,
+                      ),
+                      const SizedBox(height: 12),
+                      _SummaryBlock(entry: _firstEntry(personal), style: style),
+                      _SectionContent(section: skills, style: style),
+                      _SectionContent(section: education, style: style),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _SectionContent(
+                        section: experience,
+                        style: style,
+                        ruleUnderHeading: true,
+                      ),
+                      _SectionContent(
+                        section: extras,
+                        style: style,
+                        ruleUnderHeading: true,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ],
     );
   }
 

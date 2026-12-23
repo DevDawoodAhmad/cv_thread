@@ -84,7 +84,7 @@ void main() {
     );
     await tester.enterText(
       find.byKey(ValueKey('entry-${entry.id}-subtitle')),
-      'CraftCV',
+      'Skill Studio',
     );
     await tester.ensureVisible(
       find.byKey(const ValueKey('currently_work_here')),
@@ -97,10 +97,44 @@ void main() {
 
     final saved = editorRepository.entriesFor('experience').single;
     expect(saved.title, 'Mobile Engineer');
-    expect(saved.subtitle, 'CraftCV');
+    expect(saved.subtitle, 'Skill Studio');
     expect(saved.isCurrent, isTrue);
     expect(saved.endDate, isNull);
     expect(find.text('Skills'), findsWidgets);
+  });
+
+  testWidgets('date fields use the themed picker and save a month value', (
+    tester,
+  ) async {
+    final editorRepository = _MemoryResumeEditorRepository();
+    await _mountEditor(tester, editorRepository);
+
+    await tester.tap(find.byKey(const ValueKey('editor-step-experience')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('add-entry-experience')));
+    await tester.pumpAndSettle();
+
+    final entry = editorRepository.entriesFor('experience').single;
+    final startDateField = find.byKey(ValueKey('entry-${entry.id}-startDate'));
+    await tester.ensureVisible(startDateField);
+    expect(tester.widget<TextField>(startDateField).readOnly, isTrue);
+    await tester.tap(startDateField);
+    await tester.pumpAndSettle();
+    expect(find.text('Select start date'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(startDateField).controller!.text,
+      matches(RegExp(r'^[A-Z][a-z]{2} \d{4}$')),
+    );
+
+    await tester.tap(find.text('Save and continue'));
+    await tester.pumpAndSettle();
+    expect(
+      editorRepository.entriesFor('experience').single.startDate,
+      matches(RegExp(r'^\d{4}-\d{2}$')),
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets(

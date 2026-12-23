@@ -39,6 +39,8 @@ dependencies:
   flutter_riverpod: ^3.3.2
   pdf: ^3.11.3
   printing: ^5.14.3
+  archive: ^4.0.9
+  share_plus: ^12.0.2
 
 dev_dependencies:
   flutter_test:

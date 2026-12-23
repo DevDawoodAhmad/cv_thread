@@ -2,12 +2,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:printing/printing.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/models/resume_editor_data.dart';
 import '../editor/presentation/editor_providers.dart';
 import '../smart_phrases/ats_checker_screen.dart';
+import 'services/resume_docx_generator.dart';
 import 'services/resume_pdf_generator.dart';
 
 class ExportResumeScreen extends ConsumerStatefulWidget {
@@ -23,6 +25,7 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen> {
   String? _filename;
   bool _isExporting = false;
   final _generator = const ResumePdfGenerator();
+  final _docxGenerator = const ResumeDocxGenerator();
 
   @override
   Widget build(BuildContext context) {
@@ -128,7 +131,18 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen> {
                   hintText: 'my_resume',
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-                    borderSide: BorderSide.none,
+                    borderSide: const BorderSide(color: Color(0x662D403D)),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+                    borderSide: const BorderSide(color: Color(0x662D403D)),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+                    borderSide: const BorderSide(
+                      color: AppColors.primary,
+                      width: 1.5,
+                    ),
                   ),
                 ),
               ),
@@ -155,6 +169,16 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen> {
                   )
                 : const Icon(Icons.picture_as_pdf_outlined),
             label: Text(kIsWeb ? 'Download PDF' : 'Save & Preview PDF'),
+          ),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            key: const ValueKey('export_word_action'),
+            onPressed: _isExporting ? null : () => _exportWord(data, filename),
+            icon: const Icon(Icons.description_outlined),
+            label: const Text('Export Word (.docx)'),
           ),
         ),
         const SizedBox(height: 12),
@@ -271,6 +295,28 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen> {
     });
   }
 
+  Future<void> _exportWord(ResumeEditorData data, String filename) async {
+    await _runExport(() async {
+      final bytes = _docxGenerator.buildDocx(data);
+      final docxName = '$filename.docx';
+      await SharePlus.instance.share(
+        ShareParams(
+          title: docxName,
+          files: [
+            XFile.fromData(
+              bytes,
+              mimeType:
+                  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+              name: docxName,
+            ),
+          ],
+          fileNameOverrides: [docxName],
+          downloadFallbackEnabled: true,
+        ),
+      );
+    });
+  }
+
   Future<void> _runExport(Future<void> Function() action) async {
     if (_isExporting) {
       return;
@@ -280,9 +326,9 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen> {
       await action();
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Could not export PDF: $error')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not export file: $error')),
+        );
       }
     } finally {
       if (mounted) {

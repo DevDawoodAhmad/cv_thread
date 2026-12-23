@@ -38,8 +38,11 @@ class TemplateMiniature extends StatelessWidget {
   }
 
   Widget _buildArtwork() {
+    if (templateId == 'executive') {
+      return _buildExecutive();
+    }
     final isModern = templateId == 'modern';
-    final isClassic = templateId == 'classic' || templateId == 'executive';
+    final isClassic = templateId == 'classic';
 
     return Column(
       crossAxisAlignment: isClassic
@@ -108,6 +111,42 @@ class TemplateMiniature extends StatelessWidget {
                     width: 78,
                     sectionColor: accentColor,
                   ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildExecutive() {
+    return Row(
+      children: [
+        Container(width: 6, height: double.infinity, color: accentColor),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 13, 10, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(width: 62, height: 6, color: const Color(0xFF2D3433)),
+                const SizedBox(height: 6),
+                Container(width: 38, height: 3, color: accentColor),
+                const SizedBox(height: 9),
+                Container(
+                  height: 1,
+                  width: double.infinity,
+                  color: const Color(0xFFB8BEBD),
+                ),
+                const SizedBox(height: 8),
+                Expanded(
+                  child: _lineStack(
+                    const Color(0xFF777F7D),
+                    count: 15,
+                    width: 76,
+                    sectionColor: accentColor,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ],

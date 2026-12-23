@@ -15,7 +15,7 @@ class CvThreadApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'CV Thread',
+      title: 'Skill Studio',
       theme: AppTheme.dark,
       initialRoute: '/onboarding',
       routes: {

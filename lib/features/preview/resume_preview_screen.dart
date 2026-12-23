@@ -84,9 +84,31 @@ class _ResumePreviewScreenState extends ConsumerState<ResumePreviewScreen> {
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 430),
-              child: ResumeDocumentPreview(
-                document: resumeData,
-                textScale: _textScale,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 10),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.check_circle_outline,
+                          size: 18,
+                          color: AppColors.primary,
+                        ),
+                        SizedBox(width: 8),
+                        Text(
+                          'A4 page size · Recommended',
+                          style: TextStyle(color: AppColors.secondaryText),
+                        ),
+                      ],
+                    ),
+                  ),
+                  ResumeDocumentPreview(
+                    document: resumeData,
+                    textScale: _textScale,
+                  ),
+                ],
               ),
             ),
           ),

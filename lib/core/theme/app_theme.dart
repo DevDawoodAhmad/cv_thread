@@ -8,6 +8,7 @@ abstract final class AppTheme {
   static const double rowPadding = 16;
   static const double cardRadius = 14;
   static const double buttonRadius = 999;
+  static const Color _inputBorder = Color(0x662D403D);
 
   static final ThemeData dark = ThemeData(
     useMaterial3: true,
@@ -29,11 +30,15 @@ abstract final class AppTheme {
       fillColor: AppColors.raisedSurface,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(cardRadius),
-        borderSide: BorderSide.none,
+        borderSide: const BorderSide(color: _inputBorder),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(cardRadius),
-        borderSide: BorderSide.none,
+        borderSide: const BorderSide(color: _inputBorder),
+      ),
+      disabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(cardRadius),
+        borderSide: const BorderSide(color: _inputBorder),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(cardRadius),

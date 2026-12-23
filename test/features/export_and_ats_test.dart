@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:cv_thread/core/theme/app_theme.dart';
 import 'package:cv_thread/domain/models/bullet.dart';
 import 'package:cv_thread/domain/models/entry.dart';
@@ -11,6 +12,7 @@ import 'package:cv_thread/domain/repositories/resume_editor_repository.dart';
 import 'package:cv_thread/features/editor/presentation/editor_providers.dart';
 import 'package:cv_thread/features/export/export_resume_screen.dart';
 import 'package:cv_thread/features/export/services/resume_pdf_generator.dart';
+import 'package:cv_thread/features/export/services/resume_docx_generator.dart';
 import 'package:cv_thread/features/smart_phrases/ats_checker_screen.dart';
 import 'package:cv_thread/features/smart_phrases/services/ats_checker.dart';
 import 'package:cv_thread/features/smart_phrases/smart_tools_screen.dart';
@@ -28,12 +30,23 @@ void main() {
       final bytes = await const ResumePdfGenerator().buildPdf(
         _completeResume(),
       );
-
       expect(bytes, isA<Uint8List>());
       expect(bytes, isNotEmpty);
       expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
     },
   );
+
+  test('builds a valid OpenXML Word archive from the saved resume', () {
+    final bytes = const ResumeDocxGenerator().buildDocx(_completeResume());
+
+    expect(bytes, isNotEmpty);
+    expect(String.fromCharCodes(bytes.take(2)), 'PK');
+    final files = ZipDecoder().decodeBytes(bytes).files;
+    expect(
+      files.map((file) => file.name),
+      containsAll(['[Content_Types].xml', '_rels/.rels', 'word/document.xml']),
+    );
+  });
 
   test('builds supported layouts with an invalid accent fallback', () async {
     for (final templateId in ['modern', 'minimal', 'classic']) {
@@ -139,6 +152,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Your CV is ready'), findsOneWidget);
+    expect(find.text('Export Word (.docx)'), findsOneWidget);
     expect(
       tester
           .widget<TextFormField>(find.byKey(const ValueKey('export_filename')))

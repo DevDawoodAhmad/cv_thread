@@ -768,10 +768,10 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
       text: widget.initialDraft.location ?? '',
     );
     _startDateController = TextEditingController(
-      text: widget.initialDraft.startDate ?? '',
+      text: _formatEntryDate(widget.initialDraft.startDate),
     );
     _endDateController = TextEditingController(
-      text: widget.initialDraft.endDate ?? '',
+      text: _formatEntryDate(widget.initialDraft.endDate),
     );
     _isCurrent = widget.initialDraft.isCurrent;
   }
@@ -934,17 +934,68 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
     String? hint,
     bool enabled = true,
   }) {
+    final isDate = field == 'startDate' || field == 'endDate';
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: TextField(
         key: ValueKey('entry-${entryId ?? 'new'}-$field'),
         controller: controller,
         enabled: enabled,
+        readOnly: isDate,
+        onTap: isDate && enabled ? () => _pickDate(field, controller) : null,
         textCapitalization: TextCapitalization.sentences,
-        decoration: InputDecoration(labelText: label, hintText: hint),
-        onChanged: (_) => _emitDraft(),
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: hint,
+          suffixIcon: isDate
+              ? const Icon(Icons.calendar_today_outlined, size: 18)
+              : null,
+        ),
+        onChanged: isDate ? null : (_) => _emitDraft(),
       ),
     );
+  }
+
+  Future<void> _pickDate(String field, TextEditingController controller) async {
+    if (field == 'endDate' && _isCurrent) {
+      return;
+    }
+    final initialDate = _parseStoredDate(controller.text) ?? DateTime.now();
+    final selectedDate = await showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: DateTime(1950),
+      lastDate: DateTime(2100),
+      helpText: field == 'startDate' ? 'Select start date' : 'Select end date',
+      initialEntryMode: DatePickerEntryMode.calendar,
+      builder: (context, child) => Theme(
+        data: Theme.of(context).copyWith(
+          colorScheme: const ColorScheme.dark(
+            primary: AppColors.primary,
+            onPrimary: AppColors.background,
+            surface: AppColors.surface,
+            onSurface: AppColors.primaryText,
+          ),
+          dialogTheme: const DialogThemeData(
+            backgroundColor: AppColors.surface,
+          ),
+          datePickerTheme: const DatePickerThemeData(
+            backgroundColor: AppColors.surface,
+            headerBackgroundColor: AppColors.raisedSurface,
+            headerForegroundColor: AppColors.primaryText,
+            todayForegroundColor: WidgetStatePropertyAll(AppColors.primary),
+            todayBorder: BorderSide(color: AppColors.primary),
+          ),
+        ),
+        child: child!,
+      ),
+    );
+    if (selectedDate == null || !mounted) {
+      return;
+    }
+    controller.text =
+        '${_monthNames[selectedDate.month - 1]} ${selectedDate.year}';
+    _emitDraft();
   }
 
   Widget _bulletField(Bullet bullet) {
@@ -1026,8 +1077,8 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
         title: _titleController.text,
         subtitle: _nullable(_subtitleController.text),
         location: _nullable(_locationController.text),
-        startDate: _nullable(_startDateController.text),
-        endDate: _isCurrent ? null : _nullable(_endDateController.text),
+        startDate: _dateForStorage(_startDateController.text),
+        endDate: _isCurrent ? null : _dateForStorage(_endDateController.text),
         isCurrent: _isCurrent,
       ),
     );
@@ -1037,8 +1088,8 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
     _titleController.text = draft.title;
     _subtitleController.text = draft.subtitle ?? '';
     _locationController.text = draft.location ?? '';
-    _startDateController.text = draft.startDate ?? '';
-    _endDateController.text = draft.endDate ?? '';
+    _startDateController.text = _formatDateForDisplay(draft.startDate);
+    _endDateController.text = _formatDateForDisplay(draft.endDate);
     _isCurrent = draft.isCurrent;
   }
 
@@ -1046,6 +1097,83 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
     final trimmed = value.trim();
     return trimmed.isEmpty ? null : trimmed;
   }
+
+  DateTime? _parseStoredDate(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) {
+      return null;
+    }
+    return DateTime.tryParse(trimmed) ??
+        DateTime.tryParse('$trimmed-01') ??
+        _parseDisplayDate(trimmed);
+  }
+
+  DateTime? _parseDisplayDate(String value) {
+    final parts = value.split(' ');
+    if (parts.length != 2) {
+      return null;
+    }
+    final month = _monthNames.indexOf(parts.first) + 1;
+    final year = int.tryParse(parts.last);
+    return month < 1 || year == null ? null : DateTime(year, month);
+  }
+
+  String? _dateForStorage(String value) {
+    final date = _parseStoredDate(value);
+    if (date == null) {
+      return _nullable(value);
+    }
+    return '${date.year.toString().padLeft(4, '0')}-'
+        '${date.month.toString().padLeft(2, '0')}';
+  }
+
+  String _formatDateForDisplay(String? value) {
+    final date = value == null ? null : _parseStoredDate(value);
+    if (date == null) {
+      return value ?? '';
+    }
+    return '${_monthNames[date.month - 1]} ${date.year}';
+  }
+}
+
+const _monthNames = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+String _formatEntryDate(String? value) {
+  if (value == null || value.trim().isEmpty) {
+    return '';
+  }
+  final trimmed = value.trim();
+  final date =
+      DateTime.tryParse(trimmed) ??
+      DateTime.tryParse('$trimmed-01') ??
+      _parseEntryDateDisplay(trimmed);
+  if (date == null) {
+    return trimmed;
+  }
+  return '${_monthNames[date.month - 1]} ${date.year}';
+}
+
+DateTime? _parseEntryDateDisplay(String value) {
+  final parts = value.split(' ');
+  if (parts.length != 2) {
+    return null;
+  }
+  final month = _monthNames.indexOf(parts.first) + 1;
+  final year = int.tryParse(parts.last);
+  return month < 1 || year == null ? null : DateTime(year, month);
 }
 
 class _EntryDraft {

@@ -92,6 +92,25 @@ class _TemplateSelectionScreenState
                   ),
                 ),
               ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 2, 20, 0),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.check_circle_outline,
+                      color: AppColors.primary,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'A4 page size · Recommended',
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: AppColors.secondaryText,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               Expanded(
                 child: GridView.builder(
                   key: const ValueKey('template_grid'),

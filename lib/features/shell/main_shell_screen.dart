@@ -51,7 +51,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
           ),
           CreateLaunchpadScreen(onResumeCreated: _openCreatedResume),
           const SmartToolsScreen(),
-          const ProfileScreen(),
+          ProfileScreen(onOpenCollections: () => _selectTab(0)),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -59,26 +59,42 @@ class _MainShellScreenState extends State<MainShellScreen> {
         selectedIndex: _selectedIndex,
         onDestinationSelected: _selectTab,
         backgroundColor: AppColors.surface,
-        indicatorColor: AppColors.raisedSurface,
+        indicatorColor: const Color(0x332DD4BF),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => TextStyle(
+            color: states.contains(WidgetState.selected)
+                ? AppColors.primary
+                : AppColors.secondaryText,
+            fontWeight: states.contains(WidgetState.selected)
+                ? FontWeight.w700
+                : FontWeight.w500,
+          ),
+        ),
         destinations: const [
           NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
+            icon: Icon(Icons.home_outlined, color: AppColors.secondaryText),
+            selectedIcon: Icon(Icons.home_rounded, color: AppColors.primary),
             label: 'Home',
           ),
           NavigationDestination(
-            icon: Icon(Icons.add_circle_outline),
-            selectedIcon: Icon(Icons.add_circle),
+            icon: Icon(
+              Icons.add_circle_outline,
+              color: AppColors.secondaryText,
+            ),
+            selectedIcon: Icon(Icons.add_circle, color: AppColors.primary),
             label: 'Create',
           ),
           NavigationDestination(
-            icon: Icon(Icons.auto_awesome_outlined, color: AppColors.aiAccent),
-            selectedIcon: Icon(Icons.auto_awesome, color: AppColors.aiAccent),
+            icon: Icon(
+              Icons.auto_awesome_outlined,
+              color: AppColors.secondaryText,
+            ),
+            selectedIcon: Icon(Icons.auto_awesome, color: AppColors.primary),
             label: 'Tools',
           ),
           NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
+            icon: Icon(Icons.person_outline, color: AppColors.secondaryText),
+            selectedIcon: Icon(Icons.person, color: AppColors.primary),
             label: 'Profile',
           ),
         ],
