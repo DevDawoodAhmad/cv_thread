@@ -13,6 +13,7 @@ import 'package:cv_thread/domain/models/section.dart';
 import 'package:cv_thread/domain/repositories/resume_editor_repository.dart';
 import 'package:cv_thread/features/editor/presentation/editor_providers.dart';
 import 'package:cv_thread/features/export/export_resume_screen.dart';
+import 'package:cv_thread/features/export/services/cover_letter_pdf_generator.dart';
 import 'package:cv_thread/features/export/services/resume_pdf_generator.dart';
 import 'package:cv_thread/features/export/services/resume_docx_generator.dart';
 import 'package:cv_thread/features/smart_phrases/ats_checker_screen.dart';
@@ -27,6 +28,22 @@ import 'package:flutter_test/flutter_test.dart';
 const _resumeId = 91;
 
 void main() {
+  test('builds a cover letter PDF locally with a sanitized filename', () async {
+    final generator = const CoverLetterPdfGenerator();
+    final bytes = await generator.buildPdf(
+      name: 'Ada Lovelace',
+      role: 'Systems Engineer',
+      recipient: 'Dear Hiring Manager,',
+      body: 'I am interested in the role.\n\nI bring relevant experience.',
+    );
+
+    expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+    expect(
+      CoverLetterPdfGenerator.sanitizeFilename('Ada / Lovelace.pdf'),
+      'Ada_Lovelace',
+    );
+  });
+
   test(
     'builds a selectable-text A4 PDF from the saved resume hierarchy',
     () async {
@@ -141,6 +158,38 @@ void main() {
     }
   });
 
+  test('Timeline and Photo Header styles reach PDF and DOCX exports', () async {
+    final source = _completeResume();
+    final timeline = ResumeEditorData(
+      resume: source.resume.copyWith(templateId: 'timeline'),
+      sections: source.sections,
+    );
+    final photoHeader = ResumeEditorData(
+      resume: source.resume.copyWith(templateId: 'photo_header'),
+      sections: source.sections,
+    );
+    final pdfGenerator = const ResumePdfGenerator();
+    final timelinePdf = await pdfGenerator.buildPdf(timeline);
+    final photoHeaderPdf = await pdfGenerator.buildPdf(photoHeader);
+    expect(timelinePdf, isNot(equals(photoHeaderPdf)));
+
+    final timelineDocx = await const ResumeDocxGenerator().buildDocx(timeline);
+    final photoHeaderDocx = await const ResumeDocxGenerator().buildDocx(
+      photoHeader,
+    );
+    String documentXml(Uint8List bytes) {
+      final file = ZipDecoder()
+          .decodeBytes(bytes)
+          .files
+          .singleWhere((file) => file.name == 'word/document.xml');
+      return utf8.decode(file.content as List<int>);
+    }
+
+    expect(documentXml(timelineDocx), contains('●  Senior Engineer'));
+    expect(documentXml(timelineDocx), contains('<w:left'));
+    expect(documentXml(photoHeaderDocx), contains('<w:shd w:fill="0E9488"/>'));
+  });
+
   test('sanitizes PDF filenames for local save and share actions', () {
     expect(
       ResumePdfGenerator.sanitizeFilename('../Jane / Doe?.pdf'),
@@ -174,6 +223,7 @@ void main() {
       expect(templates['modern']!.supportsPhoto, isTrue);
       expect(templates['ats_clean']!.supportsPhoto, isFalse);
       expect(templates['minimal']!.supportsPhoto, isFalse);
+      expect(templates['timeline']!.label, 'Timeline');
     },
   );
 
@@ -273,7 +323,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Cover Letter / ATS Checker'));
+    await tester.tap(find.text('ATS Checker'));
     await tester.pumpAndSettle();
 
     expect(find.byType(AtsCheckerScreen), findsOneWidget);

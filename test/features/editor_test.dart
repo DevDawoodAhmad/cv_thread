@@ -65,19 +65,16 @@ void main() {
     sqflite.databaseFactory = ffi.databaseFactoryFfi;
   });
 
-  testWidgets('editor keeps a bottom template strip for quick switching', (
+  testWidgets('five-step editor leaves template switching to Preview', (
     tester,
   ) async {
     final editorRepository = _MemoryResumeEditorRepository();
     await _mountEditor(tester, editorRepository);
 
-    expect(find.byKey(const ValueKey('bottom_template_strip')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('template-strip-minimal')));
-    await tester.pumpAndSettle();
-
-    expect(editorRepository.resume.templateId, 'minimal');
-    expect(find.text('1-Col · ATS / No-Photo'), findsWidgets);
-    expect(find.text('Quiet type, generous space'), findsOneWidget);
+    expect(find.byKey(const ValueKey('bottom_template_strip')), findsNothing);
+    expect(find.byKey(const ValueKey('editor-step-personal')), findsOneWidget);
+    expect(find.text('Personal details'), findsOneWidget);
+    expect(editorRepository.resume.templateId, 'editorial');
     expect(tester.takeException(), isNull);
   });
 
@@ -196,6 +193,22 @@ void main() {
     await tester.tap(startDateField);
     await tester.pumpAndSettle();
     expect(find.text('Select start date'), findsOneWidget);
+    final pickerTheme = tester
+        .widgetList<Theme>(find.byType(Theme))
+        .map((theme) => theme.data.datePickerTheme)
+        .firstWhere((theme) => theme.dayForegroundColor != null);
+    final selectedForeground = pickerTheme.dayForegroundColor!.resolve({
+      WidgetState.selected,
+    })!;
+    final selectedBackground = pickerTheme.dayBackgroundColor!.resolve({
+      WidgetState.selected,
+    })!;
+    expect(
+      (selectedForeground.computeLuminance() -
+              selectedBackground.computeLuminance())
+          .abs(),
+      greaterThan(0.5),
+    );
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     expect(
@@ -208,6 +221,44 @@ void main() {
     expect(
       editorRepository.entriesFor('experience').single.startDate,
       matches(RegExp(r'^\d{4}-\d{2}$')),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('education date errors and gap warnings are non-blocking', (
+    tester,
+  ) async {
+    final editorRepository = _MemoryResumeEditorRepository();
+    final education = await editorRepository.addEntry(
+      Entry(
+        sectionId: 2,
+        title: 'Applied Computing',
+        subtitle: 'North University',
+        startDate: '2025-01',
+        endDate: '2024-01',
+        isCurrent: false,
+        sortOrder: 0,
+      ),
+    );
+    await _mountEditor(tester, editorRepository);
+
+    await tester.tap(find.byKey(const ValueKey('editor-step-education')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('education_gap_warnings')),
+      findsOneWidget,
+    );
+
+    final endDateField = find.byKey(ValueKey('entry-${education.id}-endDate'));
+    await tester.ensureVisible(endDateField);
+    await tester.tap(endDateField);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<TextField>(endDateField).decoration?.errorText,
+      'End date cannot be before the start date.',
     );
     expect(tester.takeException(), isNull);
   });

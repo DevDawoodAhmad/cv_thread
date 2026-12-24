@@ -21,14 +21,21 @@ class ResumeDateFormat {
     if (trimmed.isEmpty) {
       return null;
     }
-    final date =
-        DateTime.tryParse(trimmed) ??
-        DateTime.tryParse('$trimmed-01') ??
-        _parseDisplay(trimmed);
+    final date = parse(trimmed);
     if (date == null) {
       return trimmed;
     }
     return '${_months[date.month - 1]} ${date.year}';
+  }
+
+  static DateTime? parse(String? value) {
+    final trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      return null;
+    }
+    return DateTime.tryParse(trimmed) ??
+        DateTime.tryParse('$trimmed-01') ??
+        _parseDisplay(trimmed);
   }
 
   static String range({

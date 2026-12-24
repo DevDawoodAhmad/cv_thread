@@ -9,6 +9,7 @@ import '../../domain/models/entry.dart';
 import '../../domain/models/personal_details.dart';
 import '../../domain/models/resume_editor_data.dart';
 import '../../domain/models/resume_date_format.dart';
+import 'data/education_gap_analyzer.dart';
 import '../../widgets/local_profile_photo.dart';
 import 'data/role_recommendations.dart';
 import 'data/rewrite_presets.dart';
@@ -18,7 +19,6 @@ import '../smart_phrases/smart_phrase_bank_sheet.dart';
 import '../export/services/bracket_placeholder_finder.dart';
 import '../templates/template_selection_screen.dart';
 import 'presentation/editor_providers.dart';
-import '../templates/widgets/template_selector_strip.dart';
 
 const _baseStepNames = [
   'Personal',
@@ -147,22 +147,10 @@ class _UserDetailsEditorScreenState
       ),
       bottomNavigationBar: data == null
           ? null
-          : Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TemplateSelectorStrip(
-                  selectedTemplateId: data.resume.templateId,
-                  accentColor: _templateAccentColor(data.resume.accentColor),
-                  onSelected: _isSaving
-                      ? (_) {}
-                      : (templateId) => _updateTemplate(templateId),
-                ),
-                _EditorBottomBar(
-                  isSaving: _isSaving,
-                  onBack: _goBack,
-                  onContinue: () => _saveAndContinue(data),
-                ),
-              ],
+          : _EditorBottomBar(
+              isSaving: _isSaving,
+              onBack: _goBack,
+              onContinue: () => _saveAndContinue(data),
             ),
     );
   }
@@ -401,11 +389,20 @@ class _UserDetailsEditorScreenState
     if (sectionId == null) {
       return _MissingSection(title: title);
     }
+    final educationWarnings = type == 'education'
+        ? analyzeEducationGaps([
+            for (final item in sectionData.entries)
+              (_entryDrafts[item.entry.id] ?? _EntryDraft.fromEntry(item.entry))
+                  .toEntry(item.entry),
+          ])
+        : const <EducationGapWarning>[];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _StepTitle(title: title, description: _descriptionForSection(type)),
+        if (educationWarnings.isNotEmpty)
+          _EducationGapBanner(warnings: educationWarnings),
         const SizedBox(height: 20),
         if (sectionData.entries.isEmpty) _EmptyEntries(message: emptyMessage),
         for (final item in sectionData.entries)
@@ -424,8 +421,8 @@ class _UserDetailsEditorScreenState
             initialBulletDrafts: _bulletDrafts,
             onDraftChanged: (draft) {
               final id = item.entry.id;
-              if (id != null) {
-                _entryDrafts[id] = draft;
+              if (id != null && mounted) {
+                setState(() => _entryDrafts[id] = draft);
               }
             },
             onBulletChanged: (bulletId, content) {
@@ -878,16 +875,6 @@ class _UserDetailsEditorScreenState
       if (mounted) {
         setState(() => _isSaving = false);
       }
-    }
-  }
-
-  Future<void> _updateTemplate(String templateId) async {
-    try {
-      await ref
-          .read(resumeEditorProvider(widget.resumeId).notifier)
-          .updateResumeStyle(templateId: templateId);
-    } catch (error) {
-      _showError('Could not change template: $error');
     }
   }
 
@@ -1420,6 +1407,49 @@ class _EmptyEntries extends StatelessWidget {
   }
 }
 
+class _EducationGapBanner extends StatelessWidget {
+  const _EducationGapBanner({required this.warnings});
+
+  final List<EducationGapWarning> warnings;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const ValueKey('education_gap_warnings'),
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0x223FB9A8),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.teal),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final warning in warnings) ...[
+            if (warning != warnings.first) const SizedBox(height: 10),
+            Text(
+              warning.message,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: AppColors.primaryText,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              warning.hint,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: AppColors.secondaryText),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class _MissingSection extends StatelessWidget {
   const _MissingSection({required this.title});
 
@@ -1488,6 +1518,8 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
   final TextEditingController _newBulletController = TextEditingController();
   final Map<int, TextEditingController> _bulletControllers = {};
   bool _isCurrent = false;
+  String? _dateOrderError;
+  String? _dateOrderInfo;
 
   @override
   void initState() {
@@ -1506,6 +1538,7 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
       text: _formatEntryDate(widget.initialDraft.endDate),
     );
     _isCurrent = widget.initialDraft.isCurrent;
+    _dateOrderError = _dateOrderErrorForCurrentValues();
   }
 
   @override
@@ -1622,6 +1655,8 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
                   _isCurrent = value;
                   if (value) {
                     _endDateController.clear();
+                    _dateOrderError = null;
+                    _dateOrderInfo = null;
                   }
                 });
                 _emitDraft();
@@ -1682,8 +1717,10 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
         decoration: InputDecoration(
           labelText: label,
           hintText: hint,
-          helperText: isDate && field == 'endDate'
-              ? 'Choose the same month or a later month than the start date.'
+          errorText: field == 'endDate' ? _dateOrderError : null,
+          helperText: field == 'endDate'
+              ? _dateOrderInfo ??
+                    'Choose the same month or a later month than the start date.'
               : null,
           suffixIcon: isDate
               ? const Icon(Icons.calendar_today_outlined, size: 18)
@@ -1711,16 +1748,28 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
           colorScheme: const ColorScheme.dark(
             primary: AppColors.primary,
             onPrimary: AppColors.background,
+            primaryContainer: AppColors.primary,
+            onPrimaryContainer: AppColors.background,
             surface: AppColors.surface,
             onSurface: AppColors.primaryText,
           ),
           dialogTheme: const DialogThemeData(
             backgroundColor: AppColors.surface,
           ),
-          datePickerTheme: const DatePickerThemeData(
+          datePickerTheme: DatePickerThemeData(
             backgroundColor: AppColors.surface,
             headerBackgroundColor: AppColors.raisedSurface,
             headerForegroundColor: AppColors.primaryText,
+            dayBackgroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.selected)
+                  ? AppColors.primary
+                  : Colors.transparent,
+            ),
+            dayForegroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.selected)
+                  ? AppColors.background
+                  : AppColors.primaryText,
+            ),
             todayForegroundColor: WidgetStatePropertyAll(AppColors.primary),
             todayBorder: BorderSide(color: AppColors.primary),
           ),
@@ -1731,8 +1780,30 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
     if (selectedDate == null || !mounted) {
       return;
     }
-    controller.text =
-        '${_monthNames[selectedDate.month - 1]} ${selectedDate.year}';
+    if (field == 'endDate') {
+      final startDate = _parseStoredDate(_startDateController.text);
+      if (startDate != null && selectedDate.isBefore(startDate)) {
+        setState(() {
+          _dateOrderError = 'End date cannot be before the start date.';
+          _dateOrderInfo = null;
+        });
+        return;
+      }
+    }
+    final previousEndDate = _parseStoredDate(_endDateController.text);
+    setState(() {
+      controller.text =
+          '${_monthNames[selectedDate.month - 1]} ${selectedDate.year}';
+      _dateOrderError = null;
+      _dateOrderInfo = null;
+      if (field == 'startDate' &&
+          previousEndDate != null &&
+          previousEndDate.isBefore(selectedDate)) {
+        _endDateController.clear();
+        _dateOrderInfo =
+            'End date cleared because it was before the new start date.';
+      }
+    });
     _emitDraft();
   }
 
@@ -1904,6 +1975,19 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
     _startDateController.text = _formatDateForDisplay(draft.startDate);
     _endDateController.text = _formatDateForDisplay(draft.endDate);
     _isCurrent = draft.isCurrent;
+    _dateOrderError = _dateOrderErrorForCurrentValues();
+    _dateOrderInfo = null;
+  }
+
+  String? _dateOrderErrorForCurrentValues() {
+    if (_isCurrent) {
+      return null;
+    }
+    final startDate = _parseStoredDate(_startDateController.text);
+    final endDate = _parseStoredDate(_endDateController.text);
+    return startDate != null && endDate != null && endDate.isBefore(startDate)
+        ? 'End date cannot be before the start date.'
+        : null;
   }
 
   String? _nullable(String value) {
@@ -1911,25 +1995,7 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
     return trimmed.isEmpty ? null : trimmed;
   }
 
-  DateTime? _parseStoredDate(String value) {
-    final trimmed = value.trim();
-    if (trimmed.isEmpty) {
-      return null;
-    }
-    return DateTime.tryParse(trimmed) ??
-        DateTime.tryParse('$trimmed-01') ??
-        _parseDisplayDate(trimmed);
-  }
-
-  DateTime? _parseDisplayDate(String value) {
-    final parts = value.split(' ');
-    if (parts.length != 2) {
-      return null;
-    }
-    final month = _monthNames.indexOf(parts.first) + 1;
-    final year = int.tryParse(parts.last);
-    return month < 1 || year == null ? null : DateTime(year, month);
-  }
+  DateTime? _parseStoredDate(String value) => ResumeDateFormat.parse(value);
 
   String? _dateForStorage(String value) {
     final date = _parseStoredDate(value);
@@ -1961,14 +2027,6 @@ const _monthNames = [
 ];
 
 String _formatEntryDate(String? value) => ResumeDateFormat.format(value) ?? '';
-
-Color _templateAccentColor(String value) {
-  final hex = value.startsWith('#') ? value.substring(1) : value;
-  if (!RegExp(r'^[0-9A-Fa-f]{6}$').hasMatch(hex)) {
-    return AppColors.primary;
-  }
-  return Color(int.parse('FF$hex', radix: 16));
-}
 
 class _EntryDraft {
   const _EntryDraft({

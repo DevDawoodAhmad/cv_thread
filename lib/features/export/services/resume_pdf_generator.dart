@@ -168,6 +168,8 @@ class ResumePdfGenerator {
                 style == 'minimal' ||
                 style == 'ats_clean' ||
                 style == 'timeline',
+            timeline: style == 'timeline',
+            accent: accent,
           ),
         );
       }
@@ -229,9 +231,15 @@ class ResumePdfGenerator {
     final isMinimal =
         style == 'minimal' || style == 'ats_clean' || style == 'timeline';
     final isExecutive = style == 'executive' || style == 'split_sidebar';
+    final isPhotoHeader = style == 'photo_header';
     final isClassic = document.resume.templateId.toLowerCase() == 'classic';
-    const titleColor = PdfColors.black;
-    const secondaryColor = PdfColors.grey800;
+    final photoHeaderTextColor = _isDarkAccentColor(document.resume.accentColor)
+        ? PdfColors.white
+        : PdfColors.black;
+    final titleColor = isPhotoHeader ? photoHeaderTextColor : PdfColors.black;
+    final secondaryColor = isPhotoHeader
+        ? photoHeaderTextColor
+        : PdfColors.grey800;
     final header = pw.Column(
       crossAxisAlignment: isClassic
           ? pw.CrossAxisAlignment.center
@@ -333,19 +341,32 @@ class ResumePdfGenerator {
       );
     }
     if (isExecutive) {
+      final isSplitSidebar = style == 'split_sidebar';
       return pw.Container(
         width: double.infinity,
         margin: const pw.EdgeInsets.only(bottom: 14),
         child: pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
-            pw.Container(height: 4, color: accent),
+            pw.Container(height: isSplitSidebar ? 7 : 4, color: accent),
             pw.SizedBox(height: 8),
             withPhoto,
             pw.SizedBox(height: 7),
-            pw.Container(height: 0.7, color: accent),
+            pw.Container(height: isSplitSidebar ? 2 : 0.7, color: accent),
           ],
         ),
+      );
+    }
+    if (isPhotoHeader) {
+      return pw.Container(
+        width: double.infinity,
+        margin: const pw.EdgeInsets.only(bottom: 14),
+        padding: const pw.EdgeInsets.all(12),
+        decoration: pw.BoxDecoration(
+          color: accent,
+          borderRadius: pw.BorderRadius.circular(4),
+        ),
+        child: withPhoto,
       );
     }
     return pw.Container(
@@ -425,6 +446,8 @@ class ResumePdfGenerator {
     required pw.Font bodyFont,
     required pw.Font bodyBold,
     required bool minimal,
+    required bool timeline,
+    required PdfColor accent,
   }) {
     final dates = ResumeDateFormat.range(
       startDate: entry.startDate,
@@ -436,59 +459,85 @@ class ResumePdfGenerator {
       if (entry.location?.trim().isNotEmpty == true) entry.location!.trim(),
     ].join('  |  ');
 
+    final content = pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Padding(
+          padding: const pw.EdgeInsets.only(top: 4, bottom: 2),
+          child: pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Expanded(
+                child: pw.Text(
+                  _safePdfText(entry.title),
+                  style: pw.TextStyle(font: bodyBold, fontSize: 10),
+                ),
+              ),
+              if (dates.isNotEmpty)
+                pw.SizedBox(
+                  width: 120,
+                  child: pw.Text(
+                    _safePdfText(dates),
+                    textAlign: pw.TextAlign.right,
+                    style: pw.TextStyle(
+                      font: bodyFont,
+                      fontSize: 8,
+                      color: PdfColors.grey700,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (subtitle.isNotEmpty)
+          pw.Padding(
+            padding: const pw.EdgeInsets.only(bottom: 2),
+            child: pw.Text(
+              _safePdfText(subtitle),
+              style: pw.TextStyle(
+                font: bodyFont,
+                fontSize: 8.5,
+                color: PdfColors.grey700,
+              ),
+            ),
+          ),
+        for (final bullet in bullets)
+          pw.Padding(
+            padding: const pw.EdgeInsets.only(left: 8, bottom: 3),
+            child: pw.Text(
+              '-  ${_safePdfText(bullet.content)}',
+              style: pw.TextStyle(
+                font: bodyFont,
+                fontSize: 8.5,
+                lineSpacing: minimal ? 2 : 1.2,
+                color: PdfColors.grey800,
+              ),
+            ),
+          ),
+      ],
+    );
+    if (!timeline) {
+      return [content];
+    }
     return [
       pw.Padding(
-        padding: const pw.EdgeInsets.only(top: 4, bottom: 2),
+        padding: const pw.EdgeInsets.only(top: 4, bottom: 4),
         child: pw.Row(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
-            pw.Expanded(
-              child: pw.Text(
-                _safePdfText(entry.title),
-                style: pw.TextStyle(font: bodyBold, fontSize: 10),
+            pw.Container(
+              width: 7,
+              height: 7,
+              margin: const pw.EdgeInsets.only(top: 4, right: 7),
+              decoration: pw.BoxDecoration(
+                color: accent,
+                shape: pw.BoxShape.circle,
               ),
             ),
-            if (dates.isNotEmpty)
-              pw.SizedBox(
-                width: 120,
-                child: pw.Text(
-                  _safePdfText(dates),
-                  textAlign: pw.TextAlign.right,
-                  style: pw.TextStyle(
-                    font: bodyFont,
-                    fontSize: 8,
-                    color: PdfColors.grey700,
-                  ),
-                ),
-              ),
+            pw.Expanded(child: content),
           ],
         ),
       ),
-      if (subtitle.isNotEmpty)
-        pw.Padding(
-          padding: const pw.EdgeInsets.only(bottom: 2),
-          child: pw.Text(
-            _safePdfText(subtitle),
-            style: pw.TextStyle(
-              font: bodyFont,
-              fontSize: 8.5,
-              color: PdfColors.grey700,
-            ),
-          ),
-        ),
-      for (final bullet in bullets)
-        pw.Padding(
-          padding: const pw.EdgeInsets.only(left: 8, bottom: 3),
-          child: pw.Text(
-            '-  ${_safePdfText(bullet.content)}',
-            style: pw.TextStyle(
-              font: bodyFont,
-              fontSize: 8.5,
-              lineSpacing: minimal ? 2 : 1.2,
-              color: PdfColors.grey800,
-            ),
-          ),
-        ),
     ];
   }
 
@@ -552,5 +601,16 @@ class ResumePdfGenerator {
     final green = int.parse(hex.substring(2, 4), radix: 16);
     final blue = int.parse(hex.substring(4, 6), radix: 16);
     return PdfColor(red / 255, green / 255, blue / 255);
+  }
+
+  bool _isDarkAccentColor(String value) {
+    final hex = value.startsWith('#') ? value.substring(1) : value;
+    if (!RegExp(r'^[0-9A-Fa-f]{6}$').hasMatch(hex)) {
+      return true;
+    }
+    final red = int.parse(hex.substring(0, 2), radix: 16) / 255;
+    final green = int.parse(hex.substring(2, 4), radix: 16) / 255;
+    final blue = int.parse(hex.substring(4, 6), radix: 16) / 255;
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue < 0.179;
   }
 }

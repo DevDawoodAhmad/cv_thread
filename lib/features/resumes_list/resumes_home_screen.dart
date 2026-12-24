@@ -389,24 +389,29 @@ class _SmartToolsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: _SmartToolCard(
-            icon: Icons.format_quote_rounded,
-            label: 'Smart Phrase Bank',
-            onTap: onOpenTools,
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: _SmartToolCard(
+              key: const ValueKey('home_smart_phrase_card'),
+              icon: Icons.format_quote_rounded,
+              label: 'Smart Phrase Bank',
+              onTap: onOpenTools,
+            ),
           ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _SmartToolCard(
-            icon: Icons.fact_check_outlined,
-            label: 'Cover Letter / ATS Checker',
-            onTap: onOpenTools,
+          const SizedBox(width: 12),
+          Expanded(
+            child: _SmartToolCard(
+              key: const ValueKey('home_ats_checker_card'),
+              icon: Icons.fact_check_outlined,
+              label: 'Cover Letter / ATS Checker',
+              onTap: onOpenTools,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -416,6 +421,7 @@ class _SmartToolCard extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
+    super.key,
   });
 
   final IconData icon;
@@ -434,6 +440,7 @@ class _SmartToolCard extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.max,
             children: [
               Container(
                 width: 38,

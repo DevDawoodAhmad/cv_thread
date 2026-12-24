@@ -39,6 +39,7 @@ class ResumeDocxGenerator {
     final accent = _normalizeAccent(output.resume.accentColor);
     final templateId = output.resume.templateId.toLowerCase();
     final centeredHeader = templateId == 'classic';
+    final photoHeaderTextColor = _isDarkAccent(accent) ? 'FFFFFF' : '202927';
     final paragraphs = <String>[];
 
     if (photoBytes != null) {
@@ -50,11 +51,10 @@ class ResumeDocxGenerator {
         name.isEmpty ? output.resume.title : name,
         bold: true,
         fontSize: 36,
-        color: _isDarkAccent(accent) && templateId == 'modern'
-            ? 'FFFFFF'
-            : '202927',
+        color: templateId == 'photo_header' ? photoHeaderTextColor : '202927',
         alignment: centeredHeader ? 'center' : null,
-        bottomRule: templateId == 'classic',
+        bottomRule: templateId == 'classic' || templateId == 'split_sidebar',
+        shading: templateId == 'photo_header' ? accent : null,
         accent: accent,
       ),
     );
@@ -63,8 +63,9 @@ class ResumeDocxGenerator {
         _paragraph(
           personalEntry!.subtitle!.trim(),
           fontSize: 22,
-          color: accent,
+          color: templateId == 'photo_header' ? photoHeaderTextColor : accent,
           alignment: centeredHeader ? 'center' : null,
+          shading: templateId == 'photo_header' ? accent : null,
         ),
       );
     }
@@ -129,7 +130,16 @@ class ResumeDocxGenerator {
         final entry = item.entry;
         if (entry.title.trim().isNotEmpty) {
           paragraphs.add(
-            _paragraph(entry.title.trim(), bold: true, fontSize: 22),
+            _paragraph(
+              templateId == 'timeline'
+                  ? '●  ${entry.title.trim()}'
+                  : entry.title.trim(),
+              bold: true,
+              fontSize: 22,
+              leftRule:
+                  templateId == 'timeline' || templateId == 'split_sidebar',
+              accent: accent,
+            ),
           );
         }
         final details = <String>[
@@ -249,6 +259,8 @@ class ResumeDocxGenerator {
     String? color,
     String? alignment,
     bool bottomRule = false,
+    String? shading,
+    bool leftRule = false,
     String accent = '2DD4BF',
   }) {
     final formatting = StringBuffer()
@@ -268,6 +280,14 @@ class ResumeDocxGenerator {
       paragraphProperties.write(
         '<w:pBdr><w:bottom w:val="single" w:sz="8" w:space="4" w:color="$accent"/></w:pBdr>',
       );
+    }
+    if (leftRule) {
+      paragraphProperties.write(
+        '<w:pBdr><w:left w:val="single" w:sz="16" w:space="6" w:color="$accent"/></w:pBdr>',
+      );
+    }
+    if (shading != null) {
+      paragraphProperties.write('<w:shd w:fill="$shading"/>');
     }
     return '<w:p><w:pPr>$paragraphProperties</w:pPr>'
         '<w:r>$formatting<w:t xml:space="preserve">${_escapeXml(text)}</w:t>'

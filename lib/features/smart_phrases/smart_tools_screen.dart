@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../export/cover_letter_builder_screen.dart';
 import 'ats_checker_screen.dart';
 import 'smart_phrase_bank_sheet.dart';
 
@@ -55,8 +56,21 @@ class SmartToolsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             _ToolCard(
+              key: const ValueKey('cover_letter_builder_tool'),
+              icon: Icons.mail_outline_rounded,
+              title: 'Cover Letter Builder',
+              description:
+                  'Create a tailored letter and export a PDF entirely offline.',
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (context) => const CoverLetterBuilderScreen(),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            _ToolCard(
               icon: Icons.fact_check_outlined,
-              title: 'Cover Letter / ATS Checker',
+              title: 'ATS Checker',
               description:
                   'Run an offline checklist for common ATS-friendly details.',
               onTap: () => Navigator.of(context).push<void>(
@@ -102,6 +116,7 @@ class _ToolCard extends StatelessWidget {
     required this.title,
     required this.description,
     this.onTap,
+    super.key,
   });
 
   final IconData icon;

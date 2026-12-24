@@ -60,9 +60,12 @@ class ResumeDocumentPreview extends StatelessWidget {
                   'ats_clean' => _buildMinimal(textStyle, atsClean: true),
                   'classic' => _buildClassic(textStyle),
                   'executive' => _buildExecutive(textStyle),
-                  'split_sidebar' => _buildExecutive(textStyle),
+                  'split_sidebar' => _buildExecutive(
+                    textStyle,
+                    splitSidebar: true,
+                  ),
                   'timeline' => _buildMinimal(textStyle, timeline: true),
-                  'photo_header' => _buildModern(textStyle),
+                  'photo_header' => _buildModern(textStyle, photoHeader: true),
                   _ => _buildModern(textStyle),
                 },
         ),
@@ -70,7 +73,10 @@ class ResumeDocumentPreview extends StatelessWidget {
     );
   }
 
-  Widget _buildExecutive(_DocumentTextStyle style) {
+  Widget _buildExecutive(
+    _DocumentTextStyle style, {
+    bool splitSidebar = false,
+  }) {
     final personal = document.sectionOf('personal');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -90,7 +96,11 @@ class ResumeDocumentPreview extends StatelessWidget {
                 Container(
                   width: sidebarWidth,
                   padding: const EdgeInsets.all(9),
-                  decoration: const BoxDecoration(color: Color(0xFFF0F4F3)),
+                  decoration: BoxDecoration(
+                    color: splitSidebar
+                        ? style.accent
+                        : const Color(0xFFF0F4F3),
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -100,9 +110,14 @@ class ResumeDocumentPreview extends StatelessWidget {
                         centered: false,
                         fallbackName: document.resume.title,
                         photoPath: _photoPath,
+                        inverseColors: splitSidebar,
                       ),
                       const SizedBox(height: 12),
-                      _SummaryBlock(entry: _firstEntry(personal), style: style),
+                      _SummaryBlock(
+                        entry: _firstEntry(personal),
+                        style: style,
+                        inverseColors: splitSidebar,
+                      ),
                     ],
                   ),
                 ),
@@ -124,24 +139,44 @@ class ResumeDocumentPreview extends StatelessWidget {
     );
   }
 
-  Widget _buildModern(_DocumentTextStyle style) {
+  Widget _buildModern(_DocumentTextStyle style, {bool photoHeader = false}) {
     final personal = document.sectionOf('personal');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          height: 7,
-          width: double.infinity,
-          margin: const EdgeInsets.only(bottom: 16),
-          color: style.accent,
-        ),
-        _PersonalHeader(
-          entry: _firstEntry(personal),
-          style: style,
-          centered: false,
-          fallbackName: document.resume.title,
-          photoPath: _photoPath,
-        ),
+        if (photoHeader)
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: style.accent,
+              borderRadius: BorderRadius.circular(5),
+            ),
+            child: _PersonalHeader(
+              entry: _firstEntry(personal),
+              style: style,
+              centered: false,
+              fallbackName: document.resume.title,
+              photoPath: _photoPath,
+              inverseColors: true,
+            ),
+          )
+        else ...[
+          Container(
+            height: 7,
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 16),
+            color: style.accent,
+          ),
+          _PersonalHeader(
+            entry: _firstEntry(personal),
+            style: style,
+            centered: false,
+            fallbackName: document.resume.title,
+            photoPath: _photoPath,
+          ),
+        ],
         Container(
           height: 1,
           margin: const EdgeInsets.symmetric(vertical: 14),
@@ -255,6 +290,7 @@ class _PersonalHeader extends StatelessWidget {
     required this.centered,
     required this.fallbackName,
     this.photoPath,
+    this.inverseColors = false,
   });
 
   final ResumeEditorEntry? entry;
@@ -262,10 +298,16 @@ class _PersonalHeader extends StatelessWidget {
   final bool centered;
   final String fallbackName;
   final String? photoPath;
+  final bool inverseColors;
 
   @override
   Widget build(BuildContext context) {
     final alignment = centered ? TextAlign.center : TextAlign.left;
+    final foreground = inverseColors
+        ? (style.accent.computeLuminance() > 0.179
+              ? Colors.black
+              : Colors.white)
+        : const Color(0xFF1C2423);
     final contactItems = <String>[
       if (entry?.entry.location?.isNotEmpty == true) entry!.entry.location!,
       if (entry != null) _personalValue(entry!.bullets, 'Email:'),
@@ -290,7 +332,7 @@ class _PersonalHeader extends StatelessWidget {
               : fallbackName,
           textAlign: alignment,
           style: TextStyle(
-            color: const Color(0xFF1C2423),
+            color: foreground,
             fontFamily: style.headingFont,
             fontSize: style.headingSize * 1.35,
             fontWeight: FontWeight.w700,
@@ -303,7 +345,7 @@ class _PersonalHeader extends StatelessWidget {
             entry!.entry.subtitle!,
             textAlign: alignment,
             style: TextStyle(
-              color: style.accent,
+              color: inverseColors ? foreground : style.accent,
               fontFamily: style.bodyFont,
               fontSize: style.bodySize * 1.05,
               fontWeight: FontWeight.w600,
@@ -323,7 +365,7 @@ class _PersonalHeader extends StatelessWidget {
                   softWrap: true,
                   overflow: TextOverflow.clip,
                   style: TextStyle(
-                    color: const Color(0xFF555E5C),
+                    color: inverseColors ? foreground : const Color(0xFF555E5C),
                     fontFamily: style.bodyFont,
                     fontSize: style.smallSize,
                   ),
@@ -337,10 +379,15 @@ class _PersonalHeader extends StatelessWidget {
 }
 
 class _SummaryBlock extends StatelessWidget {
-  const _SummaryBlock({required this.entry, required this.style});
+  const _SummaryBlock({
+    required this.entry,
+    required this.style,
+    this.inverseColors = false,
+  });
 
   final ResumeEditorEntry? entry;
   final _DocumentTextStyle style;
+  final bool inverseColors;
 
   @override
   Widget build(BuildContext context) {
@@ -350,12 +397,17 @@ class _SummaryBlock extends StatelessWidget {
     if (summary.isEmpty) {
       return const SizedBox.shrink();
     }
+    final foreground = inverseColors
+        ? (style.accent.computeLuminance() > 0.179
+              ? Colors.black
+              : Colors.white)
+        : const Color(0xFF36403E);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Text(
         summary,
         style: TextStyle(
-          color: const Color(0xFF36403E),
+          color: foreground,
           fontFamily: style.bodyFont,
           fontSize: style.bodySize,
           height: 1.42,
