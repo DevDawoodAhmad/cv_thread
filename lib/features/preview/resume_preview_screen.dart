@@ -97,9 +97,15 @@ class _ResumePreviewScreenState extends ConsumerState<ResumePreviewScreen> {
                           color: AppColors.primary,
                         ),
                         SizedBox(width: 8),
-                        Text(
-                          'A4 page size · Recommended',
-                          style: TextStyle(color: AppColors.secondaryText),
+                        Expanded(
+                          child: Text(
+                            'A4 page size · Recommended',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: AppColors.secondaryText,
+                            ),
+                          ),
                         ),
                       ],
                     ),

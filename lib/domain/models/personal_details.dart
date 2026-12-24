@@ -6,6 +6,8 @@ class PersonalDetails {
     required this.phone,
     required this.location,
     required this.summary,
+    this.photoPath,
+    this.includePhoto = false,
   });
 
   final String fullName;
@@ -14,4 +16,6 @@ class PersonalDetails {
   final String phone;
   final String location;
   final String summary;
+  final String? photoPath;
+  final bool includePhoto;
 }

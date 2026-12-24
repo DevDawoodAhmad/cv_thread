@@ -32,6 +32,10 @@ void main() {
                 'minimal',
                 'classic',
                 'executive',
+                'split_sidebar',
+                'ats_clean',
+                'timeline',
+                'photo_header',
               ])
                 SizedBox(
                   width: 80,
@@ -42,6 +46,127 @@ void main() {
                   ),
                 ),
             ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('template picker fits its complete catalog on narrow screens', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      _testApp(
+        _MemoryResumeEditorRepository(),
+        const TemplateSelectionScreen(resumeId: _resumeId),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('template-card-modern')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.drag(
+      find.byKey(const ValueKey('template_grid')),
+      const Offset(0, -900),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('template-card-photo_header')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('sidebar preview wraps long education and contact values', (
+    tester,
+  ) async {
+    final personal = Section(
+      id: 1,
+      resumeId: _resumeId,
+      type: 'personal',
+      title: 'Personal',
+      sortOrder: 0,
+      isVisible: true,
+    );
+    final education = Section(
+      id: 2,
+      resumeId: _resumeId,
+      type: 'education',
+      title: 'Education',
+      sortOrder: 1,
+      isVisible: true,
+    );
+    final document = ResumeEditorData(
+      resume: const Resume(
+        id: _resumeId,
+        title: 'Long CV',
+        templateId: 'executive',
+        accentColor: '#0E9488',
+        headingFont: 'Lora',
+        bodyFont: 'Inter',
+        updatedAt: '2026-01-01',
+        createdAt: '2026-01-01',
+      ),
+      sections: [
+        ResumeEditorSection(
+          section: personal,
+          entries: [
+            ResumeEditorEntry(
+              entry: Entry(
+                id: 1,
+                sectionId: 1,
+                title: 'Alexandria Long-Name Example',
+                isCurrent: false,
+                sortOrder: 0,
+              ),
+              bullets: const [
+                Bullet(
+                  id: 1,
+                  entryId: 1,
+                  content: 'Email: very.long.address@example-organization.org',
+                  sortOrder: 0,
+                ),
+              ],
+            ),
+          ],
+        ),
+        ResumeEditorSection(
+          section: education,
+          entries: [
+            ResumeEditorEntry(
+              entry: Entry(
+                id: 2,
+                sectionId: 2,
+                title: 'Bachelor of Science in Applied Computer Science',
+                subtitle:
+                    'International Institute of Advanced Computational Studies',
+                isCurrent: false,
+                sortOrder: 0,
+              ),
+              bullets: const [],
+            ),
+          ],
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 280,
+              child: ResumeDocumentPreview(document: document),
+            ),
           ),
         ),
       ),

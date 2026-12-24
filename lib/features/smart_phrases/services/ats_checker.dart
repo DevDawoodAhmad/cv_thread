@@ -40,9 +40,7 @@ class AtsChecker {
   const AtsChecker();
 
   AtsReport evaluate(ResumeEditorData data) {
-    final visibleSections = data.sections
-        .where((section) => section.section.isVisible)
-        .toList(growable: false);
+    final visibleSections = data.forOutput.sections;
     final personal = _section(visibleSections, 'personal');
     final personalEntry = personal == null || personal.entries.isEmpty
         ? null

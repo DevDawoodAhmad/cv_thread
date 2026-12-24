@@ -297,7 +297,7 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen> {
 
   Future<void> _exportWord(ResumeEditorData data, String filename) async {
     await _runExport(() async {
-      final bytes = _docxGenerator.buildDocx(data);
+      final bytes = await _docxGenerator.buildDocx(data);
       final docxName = '$filename.docx';
       await SharePlus.instance.share(
         ShareParams(

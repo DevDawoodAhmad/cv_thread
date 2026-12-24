@@ -14,3 +14,13 @@
 - Profile settings now respond to taps, including a local-storage privacy explanation. The app display and export metadata use Skill Studio branding.
 - MAD alignment: PageView onboarding, Material date picker theming, OpenXML/ZIP document structure, offline file sharing, and focused widget/unit tests.
 - Physical-device QA on Infinix X655C surfaced and fixed the onboarding's compact-height constraint. A later navigation exposed overflow in the Executive thumbnail; its miniature content was reduced and a compact-card regression test was added. Rerun `flutter test test/features/templates_preview_test.dart` and launch `flutter run --debug -d 054782504Q000900` to finish validating the latest thumbnail adjustment.
+
+## Slice 7 — Completeness, Template Expansion, Photo Support & Export Parity
+
+- Expanded the catalog to eight categorized templates with per-template photo support metadata; thumbnails scale inside clipped, aspect-aware cards and the picker is covered at a narrow viewport.
+- Added optional JPG/PNG profile photos, persisted under the app documents directory and referenced from Personal details. The additive SQLite v1→v2 migration adds `photo_path` and `include_photo` to entries without dropping existing data; ATS-clean templates omit photos.
+- Preview, ATS evaluation, PDF, and DOCX now use normalized visible/ordered sections with empty entries and bullets pruned from output only. Export dates normalize to `MMM yyyy`, current roles display `Present`, date order is checked before editor saves, and filenames remove repeated PDF/DOCX extensions.
+- MAD alignment: clean separation of editor data from presentation projections, forward-only SQLite schema evolution, local platform image selection/storage, OpenXML image relationships, responsive Flutter layouts, and focused regression tests.
+- **Viva Q&A:** Why add columns instead of rebuilding SQLite tables? *An additive migration preserves existing rows and keeps prior DAOs/repositories compatible.* How do ATS templates handle a saved photo? *Template metadata prevents photo rendering/export while retaining the local photo for supported layouts.*
+- **Verification:** `flutter analyze --no-pub` reports no issues. `flutter test --no-pub --concurrency=1 --timeout 2m` passes all 28 tests; the narrow picker and long-content preview regression tests pass without overflow.
+- **Notion Sync Note:** Record the eight templates and supported-photo matrix. Document the v2 additive photo-field migration and local documents storage. Note that preview/ATS/PDF/DOCX share output pruning, section order, and normalized dates. Track the analyzer and full-suite results with the Slice 7 verification.

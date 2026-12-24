@@ -120,6 +120,8 @@ class SqliteResumeRepository implements ResumeRepository {
               endDate: entry.endDate,
               isCurrent: entry.isCurrent,
               sortOrder: entry.sortOrder,
+              photoPath: entry.photoPath,
+              includePhoto: entry.includePhoto,
             ),
           );
           final bullets = await bulletDao.getByEntryId(sourceEntryId);

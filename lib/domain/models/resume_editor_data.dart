@@ -20,6 +20,50 @@ class ResumeEditorData {
     }
     return null;
   }
+
+  ResumeEditorData get forOutput {
+    final visibleSections =
+        sections
+            .where((section) => section.section.isVisible)
+            .map((section) {
+              final entries = section.entries
+                  .map((item) {
+                    final bullets = item.bullets
+                        .where((bullet) => bullet.content.trim().isNotEmpty)
+                        .toList(growable: false);
+                    return ResumeEditorEntry(
+                      entry: item.entry,
+                      bullets: bullets,
+                    );
+                  })
+                  .where((item) => _hasContent(item.entry, item.bullets))
+                  .toList(growable: false);
+              return ResumeEditorSection(
+                section: section.section,
+                entries: entries,
+              );
+            })
+            .toList(growable: false)
+          ..sort((first, second) {
+            final order = first.section.sortOrder.compareTo(
+              second.section.sortOrder,
+            );
+            return order != 0
+                ? order
+                : (first.section.id ?? 0).compareTo(second.section.id ?? 0);
+          });
+    return ResumeEditorData(resume: resume, sections: visibleSections);
+  }
+
+  static bool _hasContent(Entry entry, List<Bullet> bullets) {
+    return entry.title.trim().isNotEmpty ||
+        (entry.subtitle?.trim().isNotEmpty ?? false) ||
+        (entry.location?.trim().isNotEmpty ?? false) ||
+        (entry.startDate?.trim().isNotEmpty ?? false) ||
+        (entry.endDate?.trim().isNotEmpty ?? false) ||
+        bullets.isNotEmpty ||
+        (entry.includePhoto && (entry.photoPath?.trim().isNotEmpty ?? false));
+  }
 }
 
 class ResumeEditorSection {

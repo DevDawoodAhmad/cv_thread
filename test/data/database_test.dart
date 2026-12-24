@@ -88,6 +88,8 @@ void main() {
           endDate: null,
           isCurrent: true,
           sortOrder: 0,
+          photoPath: '/local/profile.jpg',
+          includePhoto: true,
         ),
       );
       final bulletId = await bulletDao.insert(
@@ -100,10 +102,10 @@ void main() {
 
       expect((await resumeDao.getById(resumeId))?.title, 'Mobile Developer');
       expect((await sectionDao.getByResumeId(resumeId)).single.id, sectionId);
-      expect(
-        (await entryDao.getBySectionId(sectionId)).single.isCurrent,
-        isTrue,
-      );
+      final savedEntry = (await entryDao.getBySectionId(sectionId)).single;
+      expect(savedEntry.isCurrent, isTrue);
+      expect(savedEntry.photoPath, '/local/profile.jpg');
+      expect(savedEntry.includePhoto, isTrue);
       expect((await bulletDao.getByEntryId(entryId)).single.id, bulletId);
 
       expect(await resumeDao.delete(resumeId), 1);
@@ -219,14 +221,25 @@ void main() {
       endDate: null,
       isCurrent: true,
       sortOrder: 2,
+      photoPath: '/local/profile.png',
+      includePhoto: true,
     );
 
     final restored = Entry.fromMap(entry.toMap());
     final cleared = restored.copyWith(subtitle: null, endDate: '2026-01');
+    final legacy = Entry.fromMap(
+      entry.toMap()
+        ..remove('photo_path')
+        ..remove('include_photo'),
+    );
 
     expect(restored.isCurrent, isTrue);
     expect(restored.endDate, isNull);
     expect(cleared.subtitle, isNull);
     expect(cleared.endDate, '2026-01');
+    expect(restored.photoPath, '/local/profile.png');
+    expect(restored.includePhoto, isTrue);
+    expect(legacy.photoPath, isNull);
+    expect(legacy.includePhoto, isFalse);
   });
 }

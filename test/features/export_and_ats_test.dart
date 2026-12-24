@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
@@ -6,6 +7,7 @@ import 'package:cv_thread/domain/models/bullet.dart';
 import 'package:cv_thread/domain/models/entry.dart';
 import 'package:cv_thread/domain/models/personal_details.dart';
 import 'package:cv_thread/domain/models/resume.dart';
+import 'package:cv_thread/domain/models/resume_date_format.dart';
 import 'package:cv_thread/domain/models/resume_editor_data.dart';
 import 'package:cv_thread/domain/models/section.dart';
 import 'package:cv_thread/domain/repositories/resume_editor_repository.dart';
@@ -16,6 +18,7 @@ import 'package:cv_thread/features/export/services/resume_docx_generator.dart';
 import 'package:cv_thread/features/smart_phrases/ats_checker_screen.dart';
 import 'package:cv_thread/features/smart_phrases/services/ats_checker.dart';
 import 'package:cv_thread/features/smart_phrases/smart_tools_screen.dart';
+import 'package:cv_thread/features/templates/template_catalog.dart';
 import 'package:cv_thread/features/resumes_list/presentation/resumes_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -36,8 +39,10 @@ void main() {
     },
   );
 
-  test('builds a valid OpenXML Word archive from the saved resume', () {
-    final bytes = const ResumeDocxGenerator().buildDocx(_completeResume());
+  test('builds a valid OpenXML Word archive from the saved resume', () async {
+    final bytes = await const ResumeDocxGenerator().buildDocx(
+      _completeResume(),
+    );
 
     expect(bytes, isNotEmpty);
     expect(String.fromCharCodes(bytes.take(2)), 'PK');
@@ -49,7 +54,16 @@ void main() {
   });
 
   test('builds supported layouts with an invalid accent fallback', () async {
-    for (final templateId in ['modern', 'minimal', 'classic']) {
+    for (final templateId in [
+      'modern',
+      'minimal',
+      'classic',
+      'executive',
+      'split_sidebar',
+      'ats_clean',
+      'timeline',
+      'photo_header',
+    ]) {
       final source = _completeResume();
       final document = ResumeEditorData(
         resume: source.resume.copyWith(
@@ -70,6 +84,84 @@ void main() {
       'Jane_Doe',
     );
     expect(ResumePdfGenerator.sanitizeFilename('   '), 'resume');
+    expect(ResumePdfGenerator.sanitizeFilename('Ada.pdf.pdf'), 'Ada');
+    expect(ResumeDocxGenerator.sanitizeFilename('Ada.docx.docx'), 'Ada');
+  });
+
+  test('normalizes dates and lets current roles override end dates', () {
+    expect(ResumeDateFormat.format('2024-01'), 'Jan 2024');
+    expect(
+      ResumeDateFormat.range(
+        startDate: '2024-01',
+        endDate: '2025-03',
+        isCurrent: true,
+      ),
+      'Jan 2024 - Present',
+    );
+  });
+
+  test(
+    'template metadata identifies photo support and ATS no-photo layouts',
+    () {
+      final templates = {
+        for (final template in cvTemplateOptions) template.id: template,
+      };
+      expect(templates, hasLength(8));
+      expect(templates['photo_header']!.supportsPhoto, isTrue);
+      expect(templates['modern']!.supportsPhoto, isTrue);
+      expect(templates['ats_clean']!.supportsPhoto, isFalse);
+      expect(templates['minimal']!.supportsPhoto, isFalse);
+    },
+  );
+
+  test('empty entries and bullets are pruned from export data', () async {
+    final complete = _completeResume();
+    final sections = [
+      for (final section in complete.sections)
+        if (section.section.type == 'experience')
+          ResumeEditorSection(
+            section: section.section,
+            entries: [
+              ...section.entries,
+              ResumeEditorEntry(
+                entry: Entry(
+                  id: 90,
+                  sectionId: section.section.id!,
+                  title: ' ',
+                  isCurrent: false,
+                  sortOrder: 1,
+                ),
+                bullets: const [
+                  Bullet(id: 90, entryId: 90, content: ' \t ', sortOrder: 0),
+                ],
+              ),
+            ],
+          )
+        else
+          section,
+    ];
+    final source = ResumeEditorData(
+      resume: complete.resume,
+      sections: sections,
+    );
+
+    expect(source.sectionOf('experience')!.entries, hasLength(2));
+    expect(source.forOutput.sectionOf('experience')!.entries, hasLength(1));
+    expect(
+      source.forOutput.sectionOf('experience')!.entries.single.bullets,
+      hasLength(2),
+    );
+    final docx = await const ResumeDocxGenerator().buildDocx(source);
+    String xmlFor(Uint8List bytes) {
+      final file = ZipDecoder()
+          .decodeBytes(bytes)
+          .files
+          .singleWhere((file) => file.name == 'word/document.xml');
+      return utf8.decode(file.content as List<int>);
+    }
+
+    final cleanDocx = await const ResumeDocxGenerator().buildDocx(complete);
+    expect(xmlFor(docx), xmlFor(cleanDocx));
   });
 
   test('complete resume scores higher and missing content is actionable', () {

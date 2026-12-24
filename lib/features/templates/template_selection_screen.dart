@@ -102,10 +102,13 @@ class _TemplateSelectionScreenState
                       size: 18,
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      'A4 page size · Recommended',
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: AppColors.secondaryText,
+                    Expanded(
+                      child: Text(
+                        'A4 page size · Recommended',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(color: AppColors.secondaryText),
                       ),
                     ),
                   ],
@@ -239,11 +242,14 @@ class _TemplateOptionCard extends StatelessWidget {
                   alignment: Alignment.topRight,
                   children: [
                     Center(
-                      child: TemplateMiniature(
-                        templateId: templateId,
-                        accentColor: accentColor,
-                        width: 106,
-                        height: 138,
+                      child: FittedBox(
+                        fit: BoxFit.contain,
+                        child: TemplateMiniature(
+                          templateId: templateId,
+                          accentColor: accentColor,
+                          width: 106,
+                          height: 138,
+                        ),
                       ),
                     ),
                     if (selected)

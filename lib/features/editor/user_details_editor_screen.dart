@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -7,6 +8,10 @@ import '../../domain/models/bullet.dart';
 import '../../domain/models/entry.dart';
 import '../../domain/models/personal_details.dart';
 import '../../domain/models/resume_editor_data.dart';
+import '../../domain/models/resume_date_format.dart';
+import '../../widgets/local_profile_photo.dart';
+import 'services/local_photo_store.dart';
+import '../templates/template_catalog.dart';
 import '../smart_phrases/smart_phrase_bank_sheet.dart';
 import '../templates/template_selection_screen.dart';
 import 'presentation/editor_providers.dart';
@@ -37,6 +42,9 @@ class _UserDetailsEditorScreenState
   int _currentStep = 0;
   bool _personalHydrated = false;
   bool _isSaving = false;
+  String? _photoPath;
+  bool _includePhoto = false;
+  bool _isChoosingPhoto = false;
 
   @override
   void dispose() {
@@ -105,7 +113,7 @@ class _UserDetailsEditorScreenState
 
   Widget _buildCurrentStep(ResumeEditorData data) {
     return switch (_currentStep) {
-      0 => _buildPersonalStep(),
+      0 => _buildPersonalStep(data),
       1 => _buildEntryStep(
         data,
         type: 'education',
@@ -141,7 +149,10 @@ class _UserDetailsEditorScreenState
     };
   }
 
-  Widget _buildPersonalStep() {
+  Widget _buildPersonalStep(ResumeEditorData data) {
+    final templateSupportsPhoto = cvTemplateSupportsPhoto(
+      data.resume.templateId,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -179,8 +190,94 @@ class _UserDetailsEditorScreenState
           key: 'personal_summary',
           maxLines: 4,
         ),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            if (_photoPath case final photoPath?)
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: LocalProfilePhoto(path: photoPath, size: 60),
+              ),
+            Expanded(
+              child: OutlinedButton.icon(
+                key: const ValueKey('choose_profile_photo'),
+                onPressed: _isChoosingPhoto ? null : _chooseProfilePhoto,
+                icon: _isChoosingPhoto
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.add_a_photo_outlined),
+                label: Text(
+                  _photoPath == null ? 'Add profile photo' : 'Change photo',
+                ),
+              ),
+            ),
+            if (_photoPath != null)
+              IconButton(
+                key: const ValueKey('remove_profile_photo'),
+                tooltip: 'Remove photo',
+                onPressed: () => setState(() {
+                  _photoPath = null;
+                  _includePhoto = false;
+                }),
+                icon: const Icon(Icons.delete_outline),
+              ),
+          ],
+        ),
+        if (_photoPath != null) ...[
+          SwitchListTile(
+            key: const ValueKey('include_profile_photo'),
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Include photo on CV'),
+            subtitle: Text(
+              templateSupportsPhoto
+                  ? 'Turn off for ATS no-photo mode.'
+                  : 'This ATS-friendly template always omits photos.',
+            ),
+            value: _includePhoto && templateSupportsPhoto,
+            onChanged: templateSupportsPhoto
+                ? (value) => setState(() => _includePhoto = value)
+                : null,
+            activeTrackColor: AppColors.primary,
+          ),
+        ],
       ],
     );
+  }
+
+  Future<void> _chooseProfilePhoto() async {
+    setState(() => _isChoosingPhoto = true);
+    try {
+      final selected = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 88,
+      );
+      if (selected == null || !mounted) {
+        return;
+      }
+      final path = await LocalPhotoStore.save(selected);
+      if (mounted) {
+        final templateId = ref
+            .read(resumeEditorProvider(widget.resumeId))
+            .asData
+            ?.value
+            .resume
+            .templateId;
+        setState(() {
+          _photoPath = path;
+          _includePhoto =
+              templateId != null && cvTemplateSupportsPhoto(templateId);
+        });
+      }
+    } catch (error) {
+      _showError('Could not save profile photo: $error');
+    } finally {
+      if (mounted) {
+        setState(() => _isChoosingPhoto = false);
+      }
+    }
   }
 
   Widget _buildEntryStep(
@@ -364,6 +461,8 @@ class _UserDetailsEditorScreenState
       _emailController.text = _personalBulletValue(entry.bullets, 'Email:');
       _phoneController.text = _personalBulletValue(entry.bullets, 'Phone:');
       _summaryController.text = _personalBulletValue(entry.bullets, 'Summary:');
+      _photoPath = entry.entry.photoPath;
+      _includePhoto = entry.entry.includePhoto;
     }
     _personalHydrated = true;
   }
@@ -518,6 +617,8 @@ class _UserDetailsEditorScreenState
           phone: _phoneController.text,
           location: _locationController.text,
           summary: _summaryController.text,
+          photoPath: _photoPath,
+          includePhoto: _includePhoto,
         ),
       );
       return;
@@ -540,8 +641,13 @@ class _UserDetailsEditorScreenState
       if (entryId == null) {
         continue;
       }
-      final draft = _entryDrafts[entryId];
-      if (draft != null) {
+      final draft = _entryDrafts[entryId] ?? _EntryDraft.fromEntry(item.entry);
+      if (!draft.hasValidDateOrder) {
+        throw const FormatException(
+          'End date must be the same as or later than start date.',
+        );
+      }
+      if (_entryDrafts.containsKey(entryId)) {
         await notifier.updateEntry(draft.toEntry(item.entry));
         _entryDrafts.remove(entryId);
       }
@@ -947,6 +1053,9 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
         decoration: InputDecoration(
           labelText: label,
           hintText: hint,
+          helperText: isDate && field == 'endDate'
+              ? 'Choose the same month or a later month than the start date.'
+              : null,
           suffixIcon: isDate
               ? const Icon(Icons.calendar_today_outlined, size: 18)
               : null,
@@ -1128,11 +1237,7 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
   }
 
   String _formatDateForDisplay(String? value) {
-    final date = value == null ? null : _parseStoredDate(value);
-    if (date == null) {
-      return value ?? '';
-    }
-    return '${_monthNames[date.month - 1]} ${date.year}';
+    return ResumeDateFormat.format(value) ?? '';
   }
 }
 
@@ -1151,30 +1256,7 @@ const _monthNames = [
   'Dec',
 ];
 
-String _formatEntryDate(String? value) {
-  if (value == null || value.trim().isEmpty) {
-    return '';
-  }
-  final trimmed = value.trim();
-  final date =
-      DateTime.tryParse(trimmed) ??
-      DateTime.tryParse('$trimmed-01') ??
-      _parseEntryDateDisplay(trimmed);
-  if (date == null) {
-    return trimmed;
-  }
-  return '${_monthNames[date.month - 1]} ${date.year}';
-}
-
-DateTime? _parseEntryDateDisplay(String value) {
-  final parts = value.split(' ');
-  if (parts.length != 2) {
-    return null;
-  }
-  final month = _monthNames.indexOf(parts.first) + 1;
-  final year = int.tryParse(parts.last);
-  return month < 1 || year == null ? null : DateTime(year, month);
-}
+String _formatEntryDate(String? value) => ResumeDateFormat.format(value) ?? '';
 
 class _EntryDraft {
   const _EntryDraft({
@@ -1203,6 +1285,22 @@ class _EntryDraft {
   final String? startDate;
   final String? endDate;
   final bool isCurrent;
+
+  bool get hasValidDateOrder {
+    final startValue = startDate;
+    final endValue = endDate;
+    if (isCurrent || startValue == null || endValue == null) {
+      return true;
+    }
+    final start =
+        DateTime.tryParse(startValue) ?? DateTime.tryParse('$startValue-01');
+    final end =
+        DateTime.tryParse(endValue) ?? DateTime.tryParse('$endValue-01');
+    if (start == null || end == null) {
+      return true;
+    }
+    return !end.isBefore(start);
+  }
 
   Entry toEntry(Entry original) {
     return original.copyWith(

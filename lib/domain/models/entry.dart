@@ -11,6 +11,8 @@ class Entry {
     this.endDate,
     required this.isCurrent,
     required this.sortOrder,
+    this.photoPath,
+    this.includePhoto = false,
   });
 
   static const Object _unset = Object();
@@ -24,6 +26,8 @@ class Entry {
   final String? endDate;
   final bool isCurrent;
   final int sortOrder;
+  final String? photoPath;
+  final bool includePhoto;
 
   factory Entry.fromMap(Map<String, Object?> map) {
     return Entry(
@@ -36,6 +40,10 @@ class Entry {
       endDate: nullableString(map['end_date']),
       isCurrent: boolFromMap(map['is_current']),
       sortOrder: requiredInt(map, 'sort_order'),
+      photoPath: nullableString(map['photo_path']),
+      includePhoto: map['include_photo'] == null
+          ? false
+          : boolFromMap(map['include_photo']),
     );
   }
 
@@ -49,6 +57,8 @@ class Entry {
     'end_date': endDate,
     'is_current': isCurrent ? 1 : 0,
     'sort_order': sortOrder,
+    'photo_path': photoPath,
+    'include_photo': includePhoto ? 1 : 0,
   };
 
   Entry copyWith({
@@ -61,6 +71,8 @@ class Entry {
     Object? endDate = _unset,
     bool? isCurrent,
     int? sortOrder,
+    Object? photoPath = _unset,
+    bool? includePhoto,
   }) {
     return Entry(
       id: id ?? this.id,
@@ -78,6 +90,10 @@ class Entry {
       endDate: identical(endDate, _unset) ? this.endDate : endDate as String?,
       isCurrent: isCurrent ?? this.isCurrent,
       sortOrder: sortOrder ?? this.sortOrder,
+      photoPath: identical(photoPath, _unset)
+          ? this.photoPath
+          : photoPath as String?,
+      includePhoto: includePhoto ?? this.includePhoto,
     );
   }
 }

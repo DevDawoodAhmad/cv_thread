@@ -33,13 +33,28 @@ class TemplateMiniature extends StatelessWidget {
           ),
         ],
       ),
-      child: _buildArtwork(),
+      child: FittedBox(
+        fit: BoxFit.fill,
+        child: SizedBox(width: 112, height: 144, child: _buildArtwork()),
+      ),
     );
   }
 
   Widget _buildArtwork() {
     if (templateId == 'executive') {
       return _buildExecutive();
+    }
+    if (templateId == 'split_sidebar') {
+      return _buildSplitSidebar();
+    }
+    if (templateId == 'timeline') {
+      return _buildTimeline();
+    }
+    if (templateId == 'ats_clean') {
+      return _buildAtsClean();
+    }
+    if (templateId == 'photo_header') {
+      return _buildPhotoHeader();
     }
     final isModern = templateId == 'modern';
     final isClassic = templateId == 'classic';
@@ -111,6 +126,119 @@ class TemplateMiniature extends StatelessWidget {
                     width: 78,
                     sectionColor: accentColor,
                   ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSplitSidebar() {
+    return Row(
+      children: [
+        Container(
+          width: 31,
+          height: double.infinity,
+          color: const Color(0xFFEAF0EF),
+          padding: const EdgeInsets.fromLTRB(5, 14, 4, 8),
+          child: _lineStack(accentColor, count: 8, width: 21),
+        ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 14, 8, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(width: 50, height: 5, color: const Color(0xFF2D3433)),
+                const SizedBox(height: 5),
+                Container(width: 36, height: 3, color: accentColor),
+                const SizedBox(height: 10),
+                Expanded(
+                  child: _lineStack(
+                    const Color(0xFF777F7D),
+                    count: 10,
+                    width: 47,
+                    sectionColor: accentColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTimeline() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(13, 14, 12, 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(width: 2, height: double.infinity, color: accentColor),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _lineStack(
+              const Color(0xFF777F7D),
+              count: 13,
+              width: 68,
+              sectionColor: accentColor,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAtsClean() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 14, 12, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(width: 62, height: 5, color: const Color(0xFF2D3433)),
+          const SizedBox(height: 5),
+          Container(width: 38, height: 3, color: const Color(0xFF777F7D)),
+          Container(
+            height: 1,
+            width: double.infinity,
+            margin: const EdgeInsets.symmetric(vertical: 8),
+            color: const Color(0xFFB8BEBD),
+          ),
+          Expanded(
+            child: _lineStack(const Color(0xFF777F7D), count: 12, width: 82),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPhotoHeader() {
+    return Column(
+      children: [
+        Container(
+          height: 42,
+          width: double.infinity,
+          color: accentColor,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              width: 23,
+              height: 23,
+              margin: const EdgeInsets.only(left: 12),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+          child: _lineStack(
+            const Color(0xFF777F7D),
+            count: 10,
+            width: 82,
+            sectionColor: accentColor,
           ),
         ),
       ],

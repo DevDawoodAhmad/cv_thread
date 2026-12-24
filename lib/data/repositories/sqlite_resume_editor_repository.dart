@@ -176,6 +176,8 @@ class SqliteResumeEditorRepository implements ResumeEditorRepository {
             title: title,
             subtitle: subtitle,
             location: location,
+            photoPath: details.photoPath,
+            includePhoto: details.includePhoto,
           ),
         );
       }
