@@ -4,6 +4,7 @@ import '../../../core/theme/cv_typography.dart';
 import '../../../data/local/app_database.dart';
 import '../../../data/repositories/sqlite_resume_repository.dart';
 import '../../../domain/models/resume.dart';
+import '../../../domain/repositories/resume_import_repository.dart';
 import '../../../domain/repositories/resume_repository.dart';
 
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
@@ -11,6 +12,13 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
 });
 
 final resumeRepositoryProvider = FutureProvider<ResumeRepository>((ref) async {
+  final database = await ref.watch(appDatabaseProvider).database;
+  return SqliteResumeRepository(database);
+});
+
+final resumeImportRepositoryProvider = FutureProvider<ResumeImportRepository>((
+  ref,
+) async {
   final database = await ref.watch(appDatabaseProvider).database;
   return SqliteResumeRepository(database);
 });
@@ -27,11 +35,17 @@ class ResumesListNotifier extends AsyncNotifier<List<Resume>> {
     return repository.getAll();
   }
 
-  Future<void> createResume(String title) async {
-    await createResumeAndReturn(title);
+  Future<void> createResume(
+    String title, {
+    String templateId = 'modern',
+  }) async {
+    await createResumeAndReturn(title, templateId: templateId);
   }
 
-  Future<Resume?> createResumeAndReturn(String title) async {
+  Future<Resume?> createResumeAndReturn(
+    String title, {
+    String templateId = 'modern',
+  }) async {
     final trimmedTitle = _requireTitle(title);
     final timestamp = _now();
     Resume? created;
@@ -39,7 +53,7 @@ class ResumesListNotifier extends AsyncNotifier<List<Resume>> {
     state = await AsyncValue.guard(() async {
       final repository = await ref.read(resumeRepositoryProvider.future);
       created = await repository.createWithDefaultSections(
-        _newResume(trimmedTitle, timestamp),
+        _newResume(trimmedTitle, timestamp, templateId),
       );
       return repository.getAll();
     });
@@ -108,10 +122,10 @@ class ResumesListNotifier extends AsyncNotifier<List<Resume>> {
 
   String _now() => DateTime.now().toUtc().toIso8601String();
 
-  Resume _newResume(String title, String timestamp) {
+  Resume _newResume(String title, String timestamp, String templateId) {
     return Resume(
       title: title,
-      templateId: 'editorial',
+      templateId: templateId,
       accentColor: '#0E9488',
       headingFont: CvTypography.defaultHeadingFamily,
       bodyFont: CvTypography.defaultBodyFamily,

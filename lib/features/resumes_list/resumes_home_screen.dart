@@ -5,6 +5,8 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/models/resume.dart';
 import '../editor/user_details_editor_screen.dart';
+import '../import_export/import_resume_screen.dart';
+import '../templates/widgets/template_gallery_picker.dart';
 import 'presentation/resumes_providers.dart';
 
 class ResumesHomeScreen extends ConsumerStatefulWidget {
@@ -38,12 +40,19 @@ class _ResumesHomeScreenState extends ConsumerState<ResumesHomeScreen> {
             AppTheme.horizontalScreenInset,
             12,
             AppTheme.horizontalScreenInset,
-            28,
+            100,
           ),
           children: [
             _HomeHeader(onOpenProfile: widget.onOpenProfile),
             const SizedBox(height: 22),
             _CreateHeroCard(onCreate: _createResume),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              key: const ValueKey('import_resume_action'),
+              onPressed: _importResume,
+              icon: const Icon(Icons.file_upload_outlined),
+              label: const Text('Import a resume'),
+            ),
             const SizedBox(height: 24),
             _SectionHeading(
               title: 'Smart tools',
@@ -135,7 +144,34 @@ class _ResumesHomeScreenState extends ConsumerState<ResumesHomeScreen> {
     if (title == null || !mounted) {
       return;
     }
-    await ref.read(resumesListProvider.notifier).createResume(title);
+    final templateId = await showTemplateGalleryPicker(context);
+    if (templateId == null || !mounted) {
+      return;
+    }
+    final resume = await ref
+        .read(resumesListProvider.notifier)
+        .createResumeAndReturn(title, templateId: templateId);
+    if (!mounted) {
+      return;
+    }
+    if (resume == null) {
+      final error = ref.read(resumesListProvider).error;
+      _showSnackbar(
+        error == null
+            ? 'Could not create resume.'
+            : 'Could not create resume: $error',
+      );
+      return;
+    }
+  }
+
+  Future<void> _importResume() async {
+    final imported = await Navigator.of(context).push<Resume>(
+      MaterialPageRoute<Resume>(builder: (_) => const ImportResumeScreen()),
+    );
+    if (imported != null && mounted) {
+      await _openEditor(imported);
+    }
   }
 
   Future<void> _renameResume(Resume resume) async {
@@ -353,24 +389,29 @@ class _SmartToolsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: _SmartToolCard(
-            icon: Icons.format_quote_rounded,
-            label: 'Smart Phrase Bank',
-            onTap: onOpenTools,
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: _SmartToolCard(
+              key: const ValueKey('home_smart_phrase_card'),
+              icon: Icons.format_quote_rounded,
+              label: 'Smart Phrase Bank',
+              onTap: onOpenTools,
+            ),
           ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _SmartToolCard(
-            icon: Icons.fact_check_outlined,
-            label: 'Cover Letter / ATS Checker',
-            onTap: onOpenTools,
+          const SizedBox(width: 12),
+          Expanded(
+            child: _SmartToolCard(
+              key: const ValueKey('home_ats_checker_card'),
+              icon: Icons.fact_check_outlined,
+              label: 'Cover Letter / ATS Checker',
+              onTap: onOpenTools,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -380,6 +421,7 @@ class _SmartToolCard extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
+    super.key,
   });
 
   final IconData icon;
@@ -398,6 +440,7 @@ class _SmartToolCard extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.max,
             children: [
               Container(
                 width: 38,

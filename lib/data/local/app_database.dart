@@ -7,7 +7,7 @@ class AppDatabase {
 
   static final AppDatabase instance = AppDatabase._();
   static const String databaseName = 'cv_thread.db';
-  static const int databaseVersion = 1;
+  static const int databaseVersion = 3;
 
   Future<Database>? _databaseFuture;
   String? _databasePathOverride;
@@ -26,6 +26,7 @@ class AppDatabase {
         await database.execute('PRAGMA foreign_keys = ON');
       },
       onCreate: _createSchema,
+      onUpgrade: _upgradeSchema,
     );
   }
 
@@ -64,6 +65,8 @@ class AppDatabase {
         end_date TEXT,
         is_current INTEGER NOT NULL DEFAULT 0 CHECK (is_current IN (0, 1)),
         sort_order INTEGER NOT NULL DEFAULT 0,
+        photo_path TEXT,
+        include_photo INTEGER NOT NULL DEFAULT 0 CHECK (include_photo IN (0, 1)),
         FOREIGN KEY (section_id) REFERENCES sections(id) ON DELETE CASCADE
       )
     ''');
@@ -86,6 +89,12 @@ class AppDatabase {
           CHECK (is_action_verb_strong IN (0, 1))
       )
     ''');
+    await database.execute('''
+      CREATE TABLE app_preferences (
+        preference_key TEXT PRIMARY KEY NOT NULL,
+        preference_value TEXT NOT NULL
+      )
+    ''');
 
     await database.execute(
       'CREATE INDEX idx_sections_resume_id ON sections(resume_id)',
@@ -105,7 +114,30 @@ class AppDatabase {
     for (final item in _seedBulletLibrary) {
       batch.insert('bullet_library', item);
     }
+
     await batch.commit(noResult: true);
+  }
+
+  Future<void> _upgradeSchema(
+    Database database,
+    int oldVersion,
+    int newVersion,
+  ) async {
+    if (oldVersion < 2) {
+      await database.execute('ALTER TABLE entries ADD COLUMN photo_path TEXT');
+      await database.execute(
+        'ALTER TABLE entries ADD COLUMN include_photo INTEGER NOT NULL DEFAULT 0 '
+        'CHECK (include_photo IN (0, 1))',
+      );
+    }
+    if (oldVersion < 3) {
+      await database.execute('''
+        CREATE TABLE app_preferences (
+          preference_key TEXT PRIMARY KEY NOT NULL,
+          preference_value TEXT NOT NULL
+        )
+      ''');
+    }
   }
 
   @visibleForTesting

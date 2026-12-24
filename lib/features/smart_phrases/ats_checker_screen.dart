@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/models/resume.dart';
 import '../editor/presentation/editor_providers.dart';
+import '../editor/user_details_editor_screen.dart';
 import '../resumes_list/presentation/resumes_providers.dart';
 import 'services/ats_checker.dart';
 
@@ -136,13 +137,13 @@ class _AtsCheckerScreenState extends ConsumerState<AtsCheckerScreen> {
             onRetry: () =>
                 ref.read(resumeEditorProvider(resumeId).notifier).reload(),
           ),
-          data: (data) => _buildChecks(_checker.evaluate(data)),
+          data: (data) => _buildChecks(_checker.evaluate(data), resumeId),
         ),
       ],
     );
   }
 
-  Widget _buildChecks(AtsReport report) {
+  Widget _buildChecks(AtsReport report, int resumeId) {
     final scoreColor = report.score >= 75
         ? AppColors.primary
         : report.score >= 50
@@ -264,6 +265,24 @@ class _AtsCheckerScreenState extends ConsumerState<AtsCheckerScreen> {
                           height: 1.4,
                         ),
                       ),
+                      if (!check.passed)
+                        TextButton.icon(
+                          key: ValueKey(
+                            'ats_fix_${check.sectionType}_${check.title.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_')}',
+                          ),
+                          onPressed: () => Navigator.of(context).push<void>(
+                            MaterialPageRoute<void>(
+                              builder: (context) => UserDetailsEditorScreen(
+                                resumeId: resumeId,
+                                initialStep: _editorStepForSection(
+                                  check.sectionType,
+                                ),
+                              ),
+                            ),
+                          ),
+                          icon: const Icon(Icons.edit_outlined, size: 16),
+                          label: Text('Fix in ${check.sectionType}'),
+                        ),
                     ],
                   ),
                 ),
@@ -283,6 +302,15 @@ class _AtsCheckerScreenState extends ConsumerState<AtsCheckerScreen> {
       ],
     );
   }
+
+  int _editorStepForSection(String sectionType) =>
+      switch (sectionType.toLowerCase()) {
+        'education' => 1,
+        'experience' => 2,
+        'skills' => 3,
+        'extras' => 4,
+        _ => 0,
+      };
 }
 
 class _AtsError extends StatelessWidget {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -7,16 +8,35 @@ import '../../domain/models/bullet.dart';
 import '../../domain/models/entry.dart';
 import '../../domain/models/personal_details.dart';
 import '../../domain/models/resume_editor_data.dart';
+import '../../domain/models/resume_date_format.dart';
+import 'data/education_gap_analyzer.dart';
+import '../../widgets/local_profile_photo.dart';
+import 'data/role_recommendations.dart';
+import 'data/rewrite_presets.dart';
+import 'services/local_photo_store.dart';
+import '../templates/template_catalog.dart';
 import '../smart_phrases/smart_phrase_bank_sheet.dart';
+import '../export/services/bracket_placeholder_finder.dart';
 import '../templates/template_selection_screen.dart';
 import 'presentation/editor_providers.dart';
 
-const _stepNames = ['Personal', 'Education', 'Experience', 'Skills', 'Extras'];
+const _baseStepNames = [
+  'Personal',
+  'Education',
+  'Experience',
+  'Skills',
+  'Extras',
+];
 
 class UserDetailsEditorScreen extends ConsumerStatefulWidget {
-  const UserDetailsEditorScreen({required this.resumeId, super.key});
+  const UserDetailsEditorScreen({
+    required this.resumeId,
+    this.initialStep = 0,
+    super.key,
+  });
 
   final int resumeId;
+  final int initialStep;
 
   @override
   ConsumerState<UserDetailsEditorScreen> createState() =>
@@ -32,11 +52,30 @@ class _UserDetailsEditorScreenState
   final _locationController = TextEditingController();
   final _summaryController = TextEditingController();
   final _skillController = TextEditingController();
+  final Map<String, TextEditingController> _linkControllers = {
+    for (final label in professionalLinkLabels) label: TextEditingController(),
+  };
+  final Set<String> _visibleLinkLabels = {};
   final Map<int, _EntryDraft> _entryDrafts = {};
   final Map<int, String> _bulletDrafts = {};
-  int _currentStep = 0;
+  late int _currentStep;
   bool _personalHydrated = false;
   bool _isSaving = false;
+  String? _photoPath;
+  bool _includePhoto = false;
+  bool _isChoosingPhoto = false;
+  bool _linksExpanded = false;
+  bool _recommendationsDismissed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentStep = widget.initialStep < 0
+        ? 0
+        : widget.initialStep >= _baseStepNames.length
+        ? _baseStepNames.length - 1
+        : widget.initialStep;
+  }
 
   @override
   void dispose() {
@@ -47,6 +86,9 @@ class _UserDetailsEditorScreenState
     _locationController.dispose();
     _summaryController.dispose();
     _skillController.dispose();
+    for (final controller in _linkControllers.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
@@ -64,6 +106,15 @@ class _UserDetailsEditorScreenState
         title: const Text('User Details'),
         backgroundColor: AppColors.background,
         surfaceTintColor: Colors.transparent,
+        actions: [
+          if (data != null)
+            IconButton(
+              key: const ValueKey('manage_resume_sections'),
+              tooltip: 'Manage sections',
+              onPressed: _isSaving ? null : _manageSections,
+              icon: const Icon(Icons.tune),
+            ),
+        ],
       ),
       body: SafeArea(
         top: false,
@@ -80,6 +131,7 @@ class _UserDetailsEditorScreenState
           data: (resumeData) => Column(
             children: [
               _EditorStepper(
+                stepNames: _stepNamesFor(resumeData),
                 currentStep: _currentStep,
                 onStepSelected: _jumpToStep,
               ),
@@ -104,8 +156,28 @@ class _UserDetailsEditorScreenState
   }
 
   Widget _buildCurrentStep(ResumeEditorData data) {
+    final customSections = _customSections(data);
+    if (_currentStep >= _baseStepNames.length) {
+      final customIndex = _currentStep - _baseStepNames.length;
+      if (customIndex >= customSections.length) {
+        return const _MissingSection(title: 'Custom section');
+      }
+      final section = customSections[customIndex];
+      return _buildEntryStep(
+        data,
+        type: section.section.type,
+        sectionOverride: section,
+        title: section.section.title,
+        addLabel: 'Add entry',
+        emptyMessage: 'Add entries to ${section.section.title}.',
+        entryTitleLabel: 'Title',
+        entrySubtitleLabel: 'Details',
+        showBullets: true,
+        showSmartPhrases: true,
+      );
+    }
     return switch (_currentStep) {
-      0 => _buildPersonalStep(),
+      0 => _buildPersonalStep(data),
       1 => _buildEntryStep(
         data,
         type: 'education',
@@ -141,7 +213,10 @@ class _UserDetailsEditorScreenState
     };
   }
 
-  Widget _buildPersonalStep() {
+  Widget _buildPersonalStep(ResumeEditorData data) {
+    final templateSupportsPhoto = cvTemplateSupportsPhoto(
+      data.resume.templateId,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -159,6 +234,7 @@ class _UserDetailsEditorScreenState
           'Headline / Role',
           _headlineController,
           key: 'personal_headline',
+          onChanged: (_) => setState(() {}),
         ),
         _inputField(
           'Email',
@@ -179,13 +255,123 @@ class _UserDetailsEditorScreenState
           key: 'personal_summary',
           maxLines: 4,
         ),
+        if (_linksExpanded) ...[
+          const SizedBox(height: 8),
+          Text(
+            'Professional links (optional)',
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              color: AppColors.primaryText,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          for (final label in professionalLinkLabels)
+            if (_visibleLinkLabels.contains(label))
+              _inputField(
+                label,
+                _linkControllers[label]!,
+                key:
+                    'personal_link_${label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_')}',
+                keyboardType: TextInputType.url,
+              ),
+        ],
+        if (!_recommendationsDismissed &&
+            (_headlineController.text.trim().isNotEmpty ||
+                (data.sectionOf('skills')?.entries.isNotEmpty ?? false)))
+          _roleRecommendationsCard(data),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            if (_photoPath case final photoPath?)
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: LocalProfilePhoto(path: photoPath, size: 60),
+              ),
+            Expanded(
+              child: OutlinedButton.icon(
+                key: const ValueKey('choose_profile_photo'),
+                onPressed: _isChoosingPhoto ? null : _chooseProfilePhoto,
+                icon: _isChoosingPhoto
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.add_a_photo_outlined),
+                label: Text(
+                  _photoPath == null ? 'Add profile photo' : 'Change photo',
+                ),
+              ),
+            ),
+            if (_photoPath != null)
+              IconButton(
+                key: const ValueKey('remove_profile_photo'),
+                tooltip: 'Remove photo',
+                onPressed: () => setState(() {
+                  _photoPath = null;
+                  _includePhoto = false;
+                }),
+                icon: const Icon(Icons.delete_outline),
+              ),
+          ],
+        ),
+        if (_photoPath != null) ...[
+          SwitchListTile(
+            key: const ValueKey('include_profile_photo'),
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Include photo on CV'),
+            subtitle: Text(
+              templateSupportsPhoto
+                  ? 'Turn off for ATS no-photo mode.'
+                  : 'This ATS-friendly template always omits photos.',
+            ),
+            value: _includePhoto && templateSupportsPhoto,
+            onChanged: templateSupportsPhoto
+                ? (value) => setState(() => _includePhoto = value)
+                : null,
+            activeTrackColor: AppColors.primary,
+          ),
+        ],
       ],
     );
+  }
+
+  Future<void> _chooseProfilePhoto() async {
+    setState(() => _isChoosingPhoto = true);
+    try {
+      final selected = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 88,
+      );
+      if (selected == null || !mounted) {
+        return;
+      }
+      final path = await LocalPhotoStore.save(selected);
+      if (mounted) {
+        final templateId = ref
+            .read(resumeEditorProvider(widget.resumeId))
+            .asData
+            ?.value
+            .resume
+            .templateId;
+        setState(() {
+          _photoPath = path;
+          _includePhoto =
+              templateId != null && cvTemplateSupportsPhoto(templateId);
+        });
+      }
+    } catch (error) {
+      _showError('Could not save profile photo: $error');
+    } finally {
+      if (mounted) {
+        setState(() => _isChoosingPhoto = false);
+      }
+    }
   }
 
   Widget _buildEntryStep(
     ResumeEditorData data, {
     required String type,
+    ResumeEditorSection? sectionOverride,
     required String title,
     required String addLabel,
     required String emptyMessage,
@@ -195,7 +381,7 @@ class _UserDetailsEditorScreenState
     bool showCurrentToggle = false,
     bool showSmartPhrases = false,
   }) {
-    final sectionData = data.sectionOf(type);
+    final sectionData = sectionOverride ?? data.sectionOf(type);
     if (sectionData == null) {
       return _MissingSection(title: title);
     }
@@ -203,11 +389,20 @@ class _UserDetailsEditorScreenState
     if (sectionId == null) {
       return _MissingSection(title: title);
     }
+    final educationWarnings = type == 'education'
+        ? analyzeEducationGaps([
+            for (final item in sectionData.entries)
+              (_entryDrafts[item.entry.id] ?? _EntryDraft.fromEntry(item.entry))
+                  .toEntry(item.entry),
+          ])
+        : const <EducationGapWarning>[];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _StepTitle(title: title, description: _descriptionForSection(type)),
+        if (educationWarnings.isNotEmpty)
+          _EducationGapBanner(warnings: educationWarnings),
         const SizedBox(height: 20),
         if (sectionData.entries.isEmpty) _EmptyEntries(message: emptyMessage),
         for (final item in sectionData.entries)
@@ -226,8 +421,8 @@ class _UserDetailsEditorScreenState
             initialBulletDrafts: _bulletDrafts,
             onDraftChanged: (draft) {
               final id = item.entry.id;
-              if (id != null) {
-                _entryDrafts[id] = draft;
+              if (id != null && mounted) {
+                setState(() => _entryDrafts[id] = draft);
               }
             },
             onBulletChanged: (bulletId, content) {
@@ -237,6 +432,8 @@ class _UserDetailsEditorScreenState
             onDeleteBullet: _deleteBullet,
             onDelete: () => _deleteEntry(item.entry),
             onSmartPhrases: () => _openSmartPhrases(item.entry.id!),
+            onReplacePlaceholder: (content) =>
+                _replaceInlinePlaceholder(content),
           ),
         const SizedBox(height: 12),
         SizedBox(
@@ -327,12 +524,155 @@ class _UserDetailsEditorScreenState
     );
   }
 
+  Widget _roleRecommendationsCard(ResumeEditorData data) {
+    final recommendation = recommendRoleAndSkills(
+      targetRole: _headlineController.text,
+      selectedSkills: [
+        for (final item in data.sectionOf('skills')?.entries ?? const [])
+          item.entry.title,
+        _skillController.text,
+      ],
+    );
+    return Container(
+      key: const ValueKey('role_recommendations'),
+      margin: const EdgeInsets.only(top: 18, bottom: 14),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.lightbulb_outline, color: AppColors.aiAccent),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Optional ideas · ${recommendation.category}',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: AppColors.primaryText,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              IconButton(
+                key: const ValueKey('dismiss_role_recommendations'),
+                tooltip: 'Dismiss suggestions',
+                onPressed: () =>
+                    setState(() => _recommendationsDismissed = true),
+                icon: const Icon(Icons.close, size: 18),
+              ),
+            ],
+          ),
+          const Text(
+            'Links to consider',
+            style: TextStyle(color: AppColors.secondaryText),
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 6,
+            children: [
+              for (final label in recommendation.linkLabels)
+                Chip(
+                  label: Text(label),
+                  visualDensity: VisualDensity.compact,
+                  backgroundColor: AppColors.raisedSurface,
+                  labelStyle: const TextStyle(
+                    color: AppColors.primaryText,
+                    fontSize: 11,
+                  ),
+                  side: BorderSide.none,
+                ),
+            ],
+          ),
+          TextButton.icon(
+            key: const ValueKey('apply_recommended_links'),
+            onPressed: () => setState(() {
+              _linksExpanded = true;
+              _visibleLinkLabels.addAll(recommendation.linkLabels);
+            }),
+            icon: const Icon(Icons.add_link, size: 18),
+            label: const Text('Add these optional link fields'),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Smart Phrase priorities: '
+            '${recommendation.phrasePriorities.join(' · ')}',
+            style: const TextStyle(color: AppColors.secondaryText, height: 1.4),
+          ),
+          TextButton.icon(
+            key: const ValueKey('apply_recommended_phrase'),
+            onPressed: () => _applyRecommendedPhrase(data, recommendation),
+            icon: const Icon(Icons.add_comment_outlined, size: 18),
+            label: const Text('Insert a local starter phrase'),
+          ),
+          Text(
+            'Section nudge: ${recommendation.sectionNudges.first}',
+            style: const TextStyle(color: AppColors.secondaryText, height: 1.4),
+          ),
+          TextButton.icon(
+            key: const ValueKey('open_recommended_section'),
+            onPressed: () => _jumpToStep(recommendation.nudgeStep),
+            icon: const Icon(Icons.arrow_forward, size: 18),
+            label: Text('Open ${_baseStepNames[recommendation.nudgeStep]}'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _applyRecommendedPhrase(
+    ResumeEditorData data,
+    RoleRecommendation recommendation,
+  ) async {
+    try {
+      final library = await ref.read(bulletLibraryRepositoryProvider.future);
+      final prioritized = await library.search(
+        roleCategory: recommendation.phraseLibraryCategory,
+        query: recommendation.phrasePriorities.first,
+      );
+      final options = prioritized.isEmpty
+          ? await library.getByRoleCategory(
+              recommendation.phraseLibraryCategory,
+            )
+          : prioritized;
+      if (options.isEmpty) {
+        throw StateError(
+          'No local phrases are available for ${recommendation.category}.',
+        );
+      }
+      final experience = data.sectionOf('experience');
+      final sectionId = experience?.section.id;
+      if (sectionId == null) {
+        throw StateError('The Experience section could not be found.');
+      }
+      final target = experience!.entries.isEmpty
+          ? await ref
+                .read(resumeEditorProvider(widget.resumeId).notifier)
+                .addEntry(sectionId: sectionId, title: '')
+          : experience.entries.first.entry;
+      final entryId = target.id;
+      if (entryId == null) {
+        throw StateError('The selected Experience entry has no id.');
+      }
+      await ref
+          .read(resumeEditorProvider(widget.resumeId).notifier)
+          .addBullet(entryId, options.first.content);
+      await _jumpToStep(2);
+    } catch (error) {
+      _showError('Could not insert a recommended phrase: $error');
+    }
+  }
+
   Widget _inputField(
     String label,
     TextEditingController controller, {
     required String key,
     TextInputType? keyboardType,
     int maxLines = 1,
+    ValueChanged<String>? onChanged,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
@@ -344,6 +684,7 @@ class _UserDetailsEditorScreenState
             ? TextCapitalization.none
             : TextCapitalization.words,
         maxLines: maxLines,
+        onChanged: onChanged,
         decoration: InputDecoration(labelText: label),
       ),
     );
@@ -364,6 +705,16 @@ class _UserDetailsEditorScreenState
       _emailController.text = _personalBulletValue(entry.bullets, 'Email:');
       _phoneController.text = _personalBulletValue(entry.bullets, 'Phone:');
       _summaryController.text = _personalBulletValue(entry.bullets, 'Summary:');
+      for (final label in professionalLinkLabels) {
+        final value = _personalBulletValue(entry.bullets, '$label:');
+        _linkControllers[label]!.text = value;
+        if (value.isNotEmpty) {
+          _visibleLinkLabels.add(label);
+        }
+      }
+      _linksExpanded = _visibleLinkLabels.isNotEmpty;
+      _photoPath = entry.entry.photoPath;
+      _includePhoto = entry.entry.includePhoto;
     }
     _personalHydrated = true;
   }
@@ -380,8 +731,38 @@ class _UserDetailsEditorScreenState
   String _descriptionForSection(String type) => switch (type) {
     'education' => 'Add schools, degrees, and relevant dates.',
     'experience' => 'Show your impact with strong, specific achievements.',
+    'custom' => 'Add details and achievements for this section.',
     _ => 'Include relevant work that supports your application.',
   };
+
+  List<ResumeEditorSection> _customSections(ResumeEditorData data) => data
+      .sections
+      .where((section) => section.section.type == 'custom')
+      .toList(growable: false);
+
+  List<String> _stepNamesFor(ResumeEditorData data) => [
+    ..._baseStepNames,
+    for (final section in _customSections(data)) section.section.title,
+  ];
+
+  Future<void> _manageSections() async {
+    await showDialog<void>(
+      context: context,
+      builder: (context) => _SectionManagerDialog(resumeId: widget.resumeId),
+    );
+    if (!mounted) {
+      return;
+    }
+    final data = ref.read(resumeEditorProvider(widget.resumeId)).asData?.value;
+    if (data != null) {
+      final lastStep = _stepNamesFor(data).length - 1;
+      setState(() {
+        if (_currentStep > lastStep) {
+          _currentStep = lastStep;
+        }
+      });
+    }
+  }
 
   Future<void> _addEntry({required int sectionId}) async {
     try {
@@ -452,7 +833,26 @@ class _UserDetailsEditorScreenState
             .read(resumeEditorProvider(widget.resumeId).notifier)
             .addBullet(entryId, phrase.content);
       },
+    ).then((_) {});
+  }
+
+  Future<String?> _replaceInlinePlaceholder(String currentContent) async {
+    final phrase = await SmartPhraseBankSheet.show(
+      context,
+      onPhraseSelected: (_) async {},
     );
+    if (phrase == null) {
+      return null;
+    }
+    final replaced = BracketPlaceholderFinder.replaceFirst(
+      currentContent,
+      phrase.content,
+    );
+    if (replaced == null) {
+      _showError('That bullet no longer contains a placeholder.');
+      return null;
+    }
+    return replaced;
   }
 
   Future<void> _jumpToStep(int targetStep) async {
@@ -488,7 +888,7 @@ class _UserDetailsEditorScreenState
       if (!mounted) {
         return;
       }
-      if (_currentStep < _stepNames.length - 1) {
+      if (_currentStep < _stepNamesFor(data).length - 1) {
         setState(() => _currentStep++);
       } else {
         await Navigator.of(context).push<void>(
@@ -518,6 +918,12 @@ class _UserDetailsEditorScreenState
           phone: _phoneController.text,
           location: _locationController.text,
           summary: _summaryController.text,
+          photoPath: _photoPath,
+          includePhoto: _includePhoto,
+          professionalLinks: {
+            for (final label in professionalLinkLabels)
+              label: _linkControllers[label]!.text.trim(),
+          },
         ),
       );
       return;
@@ -526,22 +932,39 @@ class _UserDetailsEditorScreenState
       return;
     }
 
-    final type = switch (_currentStep) {
-      1 => 'education',
-      2 => 'experience',
-      _ => 'extras',
-    };
-    final section = data.sectionOf(type);
+    final customSections = _customSections(data);
+    final section = _currentStep >= _baseStepNames.length
+        ? (() {
+            final index = _currentStep - _baseStepNames.length;
+            return index < customSections.length ? customSections[index] : null;
+          })()
+        : data.sectionOf(switch (_currentStep) {
+            1 => 'education',
+            2 => 'experience',
+            _ => 'extras',
+          });
     if (section == null) {
-      throw StateError('The $type section could not be found.');
+      throw StateError('The current section could not be found.');
     }
+    await _saveSectionEntries(notifier, section);
+  }
+
+  Future<void> _saveSectionEntries(
+    ResumeEditorNotifier notifier,
+    ResumeEditorSection section,
+  ) async {
     for (final item in section.entries) {
       final entryId = item.entry.id;
       if (entryId == null) {
         continue;
       }
-      final draft = _entryDrafts[entryId];
-      if (draft != null) {
+      final draft = _entryDrafts[entryId] ?? _EntryDraft.fromEntry(item.entry);
+      if (!draft.hasValidDateOrder) {
+        throw const FormatException(
+          'End date must be the same as or later than start date.',
+        );
+      }
+      if (_entryDrafts.containsKey(entryId)) {
         await notifier.updateEntry(draft.toEntry(item.entry));
         _entryDrafts.remove(entryId);
       }
@@ -580,10 +1003,12 @@ class _UserDetailsEditorScreenState
 
 class _EditorStepper extends StatelessWidget {
   const _EditorStepper({
+    required this.stepNames,
     required this.currentStep,
     required this.onStepSelected,
   });
 
+  final List<String> stepNames;
   final int currentStep;
   final ValueChanged<int> onStepSelected;
 
@@ -591,48 +1016,339 @@ class _EditorStepper extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
-      child: Row(
-        children: [
-          for (var index = 0; index < _stepNames.length; index++)
-            Expanded(
-              child: InkWell(
-                key: ValueKey('editor-step-${_stepNames[index].toLowerCase()}'),
-                onTap: () => onStepSelected(index),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: Column(
-                    children: [
-                      Text(
-                        _stepNames[index],
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: currentStep == index
-                              ? AppColors.primary
-                              : AppColors.secondaryText,
-                          fontWeight: currentStep == index
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                        ),
+      child: SizedBox(
+        height: 42,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: stepNames.length,
+          separatorBuilder: (context, index) => const SizedBox(width: 4),
+          itemBuilder: (context, index) => SizedBox(
+            width: 70,
+            child: InkWell(
+              key: ValueKey('editor-step-${stepNames[index].toLowerCase()}'),
+              onTap: () => onStepSelected(index),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: Column(
+                  children: [
+                    Text(
+                      stepNames[index],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: currentStep == index
+                            ? AppColors.primary
+                            : AppColors.secondaryText,
+                        fontWeight: currentStep == index
+                            ? FontWeight.w700
+                            : FontWeight.w500,
                       ),
-                      const SizedBox(height: 10),
-                      Container(
-                        height: 3,
-                        decoration: BoxDecoration(
-                          color: currentStep == index
-                              ? AppColors.primary
-                              : AppColors.raisedSurface,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
+                    ),
+                    const SizedBox(height: 10),
+                    Container(
+                      height: 3,
+                      decoration: BoxDecoration(
+                        color: currentStep == index
+                            ? AppColors.primary
+                            : AppColors.raisedSurface,
+                        borderRadius: BorderRadius.circular(999),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
-        ],
+          ),
+        ),
       ),
+    );
+  }
+}
+
+class _SectionManagerDialog extends ConsumerStatefulWidget {
+  const _SectionManagerDialog({required this.resumeId});
+
+  final int resumeId;
+
+  @override
+  ConsumerState<_SectionManagerDialog> createState() =>
+      _SectionManagerDialogState();
+}
+
+class _SectionManagerDialogState extends ConsumerState<_SectionManagerDialog> {
+  String? _error;
+
+  @override
+  Widget build(BuildContext context) {
+    final editor = ref.watch(resumeEditorProvider(widget.resumeId));
+    final listHeight = (MediaQuery.sizeOf(context).height * 0.42)
+        .clamp(160.0, 340.0)
+        .toDouble();
+    return AlertDialog(
+      scrollable: true,
+      title: const Text('Manage sections'),
+      content: SizedBox(
+        width: 420,
+        child: editor.when(
+          loading: () => const Center(
+            child: CircularProgressIndicator(color: AppColors.primary),
+          ),
+          error: (error, stackTrace) => Text(
+            'Could not load sections: $error',
+            style: const TextStyle(color: AppColors.aiAccent),
+          ),
+          data: (data) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Drag to reorder. Custom sections with entries must be emptied before deletion.',
+                style: TextStyle(color: AppColors.secondaryText),
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _error!,
+                  style: const TextStyle(color: AppColors.aiAccent),
+                ),
+              ],
+              const SizedBox(height: 8),
+              SizedBox(
+                height: listHeight,
+                child: ReorderableListView.builder(
+                  key: const ValueKey('resume_section_order_list'),
+                  itemCount: data.sections.length,
+                  padding: const EdgeInsets.only(bottom: 48),
+                  onReorder: (oldIndex, newIndex) {
+                    final sections = List.of(data.sections);
+                    if (newIndex > oldIndex) {
+                      newIndex--;
+                    }
+                    final section = sections.removeAt(oldIndex);
+                    sections.insert(newIndex, section);
+                    _saveOrder(
+                      sections
+                          .map((item) => item.section.id!)
+                          .toList(growable: false),
+                    );
+                  },
+                  itemBuilder: (context, index) {
+                    final item = data.sections[index];
+                    final section = item.section;
+                    final isCustom = section.type == 'custom';
+                    final id = section.id;
+                    return ListTile(
+                      key: ValueKey('section-order-$id'),
+                      dense: true,
+                      title: Text(
+                        section.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        '${isCustom ? 'Custom' : 'Built-in'} · '
+                        '${item.entries.length} entries',
+                        style: const TextStyle(
+                          color: AppColors.secondaryText,
+                          fontSize: 11,
+                        ),
+                      ),
+                      leading: ReorderableDragStartListener(
+                        index: index,
+                        child: const Icon(
+                          Icons.drag_handle,
+                          color: AppColors.secondaryText,
+                        ),
+                      ),
+                      trailing: isCustom
+                          ? Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  key: ValueKey('rename-section-$id'),
+                                  tooltip: 'Rename ${section.title}',
+                                  onPressed: () =>
+                                      _renameSection(id!, section.title),
+                                  icon: const Icon(Icons.edit_outlined),
+                                ),
+                                IconButton(
+                                  key: ValueKey('delete-section-$id'),
+                                  tooltip: item.entries.isEmpty
+                                      ? 'Delete ${section.title}'
+                                      : 'Remove entries before deleting',
+                                  onPressed: item.entries.isEmpty
+                                      ? () => _deleteSection(id!)
+                                      : null,
+                                  icon: const Icon(Icons.delete_outline),
+                                ),
+                              ],
+                            )
+                          : null,
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton.icon(
+          key: const ValueKey('add_custom_section'),
+          onPressed: _addSection,
+          icon: const Icon(Icons.add),
+          label: const Text('Add custom section'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Done'),
+        ),
+      ],
+    );
+  }
+
+  Future<String?> _askForTitle({
+    required String heading,
+    String initialValue = '',
+  }) async {
+    return showDialog<String>(
+      context: context,
+      builder: (_) =>
+          _SectionTitleDialog(heading: heading, initialValue: initialValue),
+    );
+  }
+
+  Future<void> _addSection() async {
+    final title = await _askForTitle(heading: 'Add custom section');
+    if (title == null || !mounted) {
+      return;
+    }
+    try {
+      await ref
+          .read(resumeEditorProvider(widget.resumeId).notifier)
+          .addSection(title);
+      if (mounted) {
+        setState(() => _error = null);
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = 'Could not add section: $error');
+      }
+    }
+  }
+
+  Future<void> _renameSection(int sectionId, String currentTitle) async {
+    final title = await _askForTitle(
+      heading: 'Rename section',
+      initialValue: currentTitle,
+    );
+    if (title == null || !mounted) {
+      return;
+    }
+    try {
+      await ref
+          .read(resumeEditorProvider(widget.resumeId).notifier)
+          .renameSection(sectionId, title);
+      if (mounted) {
+        setState(() => _error = null);
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = 'Could not rename section: $error');
+      }
+    }
+  }
+
+  Future<void> _deleteSection(int sectionId) async {
+    try {
+      await ref
+          .read(resumeEditorProvider(widget.resumeId).notifier)
+          .deleteSection(sectionId);
+      if (mounted) {
+        setState(() => _error = null);
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = 'Could not delete section: $error');
+      }
+    }
+  }
+
+  Future<void> _saveOrder(List<int> sectionIds) async {
+    try {
+      await ref
+          .read(resumeEditorProvider(widget.resumeId).notifier)
+          .reorderSections(sectionIds);
+      if (mounted) {
+        setState(() => _error = null);
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = 'Could not reorder sections: $error');
+      }
+    }
+  }
+}
+
+class _SectionTitleDialog extends StatefulWidget {
+  const _SectionTitleDialog({
+    required this.heading,
+    required this.initialValue,
+  });
+
+  final String heading;
+  final String initialValue;
+
+  @override
+  State<_SectionTitleDialog> createState() => _SectionTitleDialogState();
+}
+
+class _SectionTitleDialogState extends State<_SectionTitleDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialValue);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.heading),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLength: 60,
+        textCapitalization: TextCapitalization.words,
+        decoration: const InputDecoration(labelText: 'Section title'),
+        onSubmitted: (value) {
+          if (value.trim().isNotEmpty) {
+            Navigator.of(context).pop(value.trim());
+          }
+        },
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (_controller.text.trim().isNotEmpty) {
+              Navigator.of(context).pop(_controller.text.trim());
+            }
+          },
+          child: const Text('Save'),
+        ),
+      ],
     );
   }
 }
@@ -691,6 +1407,49 @@ class _EmptyEntries extends StatelessWidget {
   }
 }
 
+class _EducationGapBanner extends StatelessWidget {
+  const _EducationGapBanner({required this.warnings});
+
+  final List<EducationGapWarning> warnings;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const ValueKey('education_gap_warnings'),
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0x223FB9A8),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.teal),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final warning in warnings) ...[
+            if (warning != warnings.first) const SizedBox(height: 10),
+            Text(
+              warning.message,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: AppColors.primaryText,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              warning.hint,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: AppColors.secondaryText),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class _MissingSection extends StatelessWidget {
   const _MissingSection({required this.title});
 
@@ -725,6 +1484,7 @@ class _EntryEditorCard extends StatefulWidget {
     required this.onDeleteBullet,
     required this.onDelete,
     required this.onSmartPhrases,
+    required this.onReplacePlaceholder,
     super.key,
   });
 
@@ -743,6 +1503,7 @@ class _EntryEditorCard extends StatefulWidget {
   final Future<void> Function(int bulletId) onDeleteBullet;
   final VoidCallback onDelete;
   final VoidCallback onSmartPhrases;
+  final Future<String?> Function(String content) onReplacePlaceholder;
 
   @override
   State<_EntryEditorCard> createState() => _EntryEditorCardState();
@@ -755,7 +1516,10 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
   late final TextEditingController _startDateController;
   late final TextEditingController _endDateController;
   final TextEditingController _newBulletController = TextEditingController();
+  final Map<int, TextEditingController> _bulletControllers = {};
   bool _isCurrent = false;
+  String? _dateOrderError;
+  String? _dateOrderInfo;
 
   @override
   void initState() {
@@ -774,6 +1538,7 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
       text: _formatEntryDate(widget.initialDraft.endDate),
     );
     _isCurrent = widget.initialDraft.isCurrent;
+    _dateOrderError = _dateOrderErrorForCurrentValues();
   }
 
   @override
@@ -792,6 +1557,9 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
     _startDateController.dispose();
     _endDateController.dispose();
     _newBulletController.dispose();
+    for (final controller in _bulletControllers.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
@@ -887,6 +1655,8 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
                   _isCurrent = value;
                   if (value) {
                     _endDateController.clear();
+                    _dateOrderError = null;
+                    _dateOrderInfo = null;
                   }
                 });
                 _emitDraft();
@@ -947,6 +1717,11 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
         decoration: InputDecoration(
           labelText: label,
           hintText: hint,
+          errorText: field == 'endDate' ? _dateOrderError : null,
+          helperText: field == 'endDate'
+              ? _dateOrderInfo ??
+                    'Choose the same month or a later month than the start date.'
+              : null,
           suffixIcon: isDate
               ? const Icon(Icons.calendar_today_outlined, size: 18)
               : null,
@@ -973,16 +1748,28 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
           colorScheme: const ColorScheme.dark(
             primary: AppColors.primary,
             onPrimary: AppColors.background,
+            primaryContainer: AppColors.primary,
+            onPrimaryContainer: AppColors.background,
             surface: AppColors.surface,
             onSurface: AppColors.primaryText,
           ),
           dialogTheme: const DialogThemeData(
             backgroundColor: AppColors.surface,
           ),
-          datePickerTheme: const DatePickerThemeData(
+          datePickerTheme: DatePickerThemeData(
             backgroundColor: AppColors.surface,
             headerBackgroundColor: AppColors.raisedSurface,
             headerForegroundColor: AppColors.primaryText,
+            dayBackgroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.selected)
+                  ? AppColors.primary
+                  : Colors.transparent,
+            ),
+            dayForegroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.selected)
+                  ? AppColors.background
+                  : AppColors.primaryText,
+            ),
             todayForegroundColor: WidgetStatePropertyAll(AppColors.primary),
             todayBorder: BorderSide(color: AppColors.primary),
           ),
@@ -993,8 +1780,30 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
     if (selectedDate == null || !mounted) {
       return;
     }
-    controller.text =
-        '${_monthNames[selectedDate.month - 1]} ${selectedDate.year}';
+    if (field == 'endDate') {
+      final startDate = _parseStoredDate(_startDateController.text);
+      if (startDate != null && selectedDate.isBefore(startDate)) {
+        setState(() {
+          _dateOrderError = 'End date cannot be before the start date.';
+          _dateOrderInfo = null;
+        });
+        return;
+      }
+    }
+    final previousEndDate = _parseStoredDate(_endDateController.text);
+    setState(() {
+      controller.text =
+          '${_monthNames[selectedDate.month - 1]} ${selectedDate.year}';
+      _dateOrderError = null;
+      _dateOrderInfo = null;
+      if (field == 'startDate' &&
+          previousEndDate != null &&
+          previousEndDate.isBefore(selectedDate)) {
+        _endDateController.clear();
+        _dateOrderInfo =
+            'End date cleared because it was before the new start date.';
+      }
+    });
     _emitDraft();
   }
 
@@ -1003,33 +1812,108 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
     if (id == null) {
       return const SizedBox.shrink();
     }
+    final controller = _bulletControllers.putIfAbsent(
+      id,
+      () => TextEditingController(
+        text: widget.initialBulletDrafts[id] ?? bullet.content,
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: TextFormField(
-              key: ValueKey('bullet-field-$id'),
-              initialValue: widget.initialBulletDrafts[id] ?? bullet.content,
-              minLines: 1,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                hintText: 'Describe the impact',
+          Row(
+            children: [
+              Expanded(
+                child: TextFormField(
+                  key: ValueKey('bullet-field-$id'),
+                  controller: controller,
+                  minLines: 1,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    hintText: 'Describe the impact',
+                  ),
+                  onChanged: (value) => widget.onBulletChanged(id, value),
+                ),
               ),
-              onChanged: (value) => widget.onBulletChanged(id, value),
-            ),
+              if (BracketPlaceholderFinder.containsPlaceholder(controller.text))
+                IconButton(
+                  key: ValueKey('replace-placeholder-$id'),
+                  tooltip: 'Replace placeholder from Smart Phrases',
+                  onPressed: () async {
+                    final replacement = await widget.onReplacePlaceholder(
+                      controller.text,
+                    );
+                    if (replacement == null || !mounted) {
+                      return;
+                    }
+                    controller.value = TextEditingValue(
+                      text: replacement,
+                      selection: TextSelection.collapsed(
+                        offset: replacement.length,
+                      ),
+                    );
+                    widget.onBulletChanged(id, replacement);
+                    setState(() {});
+                  },
+                  icon: const Icon(
+                    Icons.auto_fix_high_outlined,
+                    color: AppColors.aiAccent,
+                    size: 20,
+                  ),
+                ),
+              IconButton(
+                tooltip: 'Delete bullet',
+                onPressed: () => widget.onDeleteBullet(id),
+                icon: const Icon(
+                  Icons.remove_circle_outline,
+                  color: AppColors.aiAccent,
+                ),
+              ),
+            ],
           ),
-          IconButton(
-            tooltip: 'Delete bullet',
-            onPressed: () => widget.onDeleteBullet(id),
-            icon: const Icon(
-              Icons.remove_circle_outline,
-              color: AppColors.aiAccent,
+          if (controller.text.trim().isNotEmpty)
+            Wrap(
+              spacing: 4,
+              children: [
+                TextButton(
+                  key: ValueKey('rewrite-concise-$id'),
+                  onPressed: () => _applyRewrite(
+                    id,
+                    controller,
+                    BulletRewritePreset.concise,
+                  ),
+                  child: const Text('Concise'),
+                ),
+                TextButton(
+                  key: ValueKey('rewrite-impact-$id'),
+                  onPressed: () => _applyRewrite(
+                    id,
+                    controller,
+                    BulletRewritePreset.impactFocused,
+                  ),
+                  child: const Text('Impact-focused'),
+                ),
+              ],
             ),
-          ),
         ],
       ),
     );
+  }
+
+  void _applyRewrite(
+    int bulletId,
+    TextEditingController controller,
+    BulletRewritePreset preset,
+  ) {
+    final rewritten = rewriteBullet(controller.text, preset);
+    controller.value = TextEditingValue(
+      text: rewritten,
+      selection: TextSelection.collapsed(offset: rewritten.length),
+    );
+    widget.onBulletChanged(bulletId, rewritten);
+    setState(() {});
   }
 
   Widget _newBulletInput(int entryId) {
@@ -1091,6 +1975,19 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
     _startDateController.text = _formatDateForDisplay(draft.startDate);
     _endDateController.text = _formatDateForDisplay(draft.endDate);
     _isCurrent = draft.isCurrent;
+    _dateOrderError = _dateOrderErrorForCurrentValues();
+    _dateOrderInfo = null;
+  }
+
+  String? _dateOrderErrorForCurrentValues() {
+    if (_isCurrent) {
+      return null;
+    }
+    final startDate = _parseStoredDate(_startDateController.text);
+    final endDate = _parseStoredDate(_endDateController.text);
+    return startDate != null && endDate != null && endDate.isBefore(startDate)
+        ? 'End date cannot be before the start date.'
+        : null;
   }
 
   String? _nullable(String value) {
@@ -1098,25 +1995,7 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
     return trimmed.isEmpty ? null : trimmed;
   }
 
-  DateTime? _parseStoredDate(String value) {
-    final trimmed = value.trim();
-    if (trimmed.isEmpty) {
-      return null;
-    }
-    return DateTime.tryParse(trimmed) ??
-        DateTime.tryParse('$trimmed-01') ??
-        _parseDisplayDate(trimmed);
-  }
-
-  DateTime? _parseDisplayDate(String value) {
-    final parts = value.split(' ');
-    if (parts.length != 2) {
-      return null;
-    }
-    final month = _monthNames.indexOf(parts.first) + 1;
-    final year = int.tryParse(parts.last);
-    return month < 1 || year == null ? null : DateTime(year, month);
-  }
+  DateTime? _parseStoredDate(String value) => ResumeDateFormat.parse(value);
 
   String? _dateForStorage(String value) {
     final date = _parseStoredDate(value);
@@ -1128,11 +2007,7 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
   }
 
   String _formatDateForDisplay(String? value) {
-    final date = value == null ? null : _parseStoredDate(value);
-    if (date == null) {
-      return value ?? '';
-    }
-    return '${_monthNames[date.month - 1]} ${date.year}';
+    return ResumeDateFormat.format(value) ?? '';
   }
 }
 
@@ -1151,30 +2026,7 @@ const _monthNames = [
   'Dec',
 ];
 
-String _formatEntryDate(String? value) {
-  if (value == null || value.trim().isEmpty) {
-    return '';
-  }
-  final trimmed = value.trim();
-  final date =
-      DateTime.tryParse(trimmed) ??
-      DateTime.tryParse('$trimmed-01') ??
-      _parseEntryDateDisplay(trimmed);
-  if (date == null) {
-    return trimmed;
-  }
-  return '${_monthNames[date.month - 1]} ${date.year}';
-}
-
-DateTime? _parseEntryDateDisplay(String value) {
-  final parts = value.split(' ');
-  if (parts.length != 2) {
-    return null;
-  }
-  final month = _monthNames.indexOf(parts.first) + 1;
-  final year = int.tryParse(parts.last);
-  return month < 1 || year == null ? null : DateTime(year, month);
-}
+String _formatEntryDate(String? value) => ResumeDateFormat.format(value) ?? '';
 
 class _EntryDraft {
   const _EntryDraft({
@@ -1203,6 +2055,22 @@ class _EntryDraft {
   final String? startDate;
   final String? endDate;
   final bool isCurrent;
+
+  bool get hasValidDateOrder {
+    final startValue = startDate;
+    final endValue = endDate;
+    if (isCurrent || startValue == null || endValue == null) {
+      return true;
+    }
+    final start =
+        DateTime.tryParse(startValue) ?? DateTime.tryParse('$startValue-01');
+    final end =
+        DateTime.tryParse(endValue) ?? DateTime.tryParse('$endValue-01');
+    if (start == null || end == null) {
+      return true;
+    }
+    return !end.isBefore(start);
+  }
 
   Entry toEntry(Entry original) {
     return original.copyWith(

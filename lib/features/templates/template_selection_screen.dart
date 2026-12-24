@@ -2,11 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_theme.dart';
 import '../editor/presentation/editor_providers.dart';
 import '../preview/resume_preview_screen.dart';
 import 'template_catalog.dart';
-import 'widgets/template_miniature.dart';
+import 'widgets/template_catalog_card.dart';
 
 class TemplateSelectionScreen extends ConsumerStatefulWidget {
   const TemplateSelectionScreen({required this.resumeId, super.key});
@@ -102,10 +101,13 @@ class _TemplateSelectionScreenState
                       size: 18,
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      'A4 page size · Recommended',
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: AppColors.secondaryText,
+                    Expanded(
+                      child: Text(
+                        'A4 page size · Recommended',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(color: AppColors.secondaryText),
                       ),
                     ),
                   ],
@@ -125,12 +127,10 @@ class _TemplateSelectionScreenState
                   itemBuilder: (context, index) {
                     final template = templates[index];
                     final isSelected = selectedTemplateId == template.id;
-                    return _TemplateOptionCard(
-                      key: ValueKey('template-card-${template.id}'),
-                      templateId: template.id,
-                      label: template.label,
-                      selected: isSelected,
+                    return TemplateCatalogCard(
+                      template: template,
                       accentColor: _parseAccentColor(data.resume.accentColor),
+                      selected: isSelected,
                       onTap: () =>
                           setState(() => _selectedTemplateId = template.id),
                     );
@@ -196,96 +196,6 @@ class _TemplateSelectionScreenState
         setState(() => _isSaving = false);
       }
     }
-  }
-}
-
-class _TemplateOptionCard extends StatelessWidget {
-  const _TemplateOptionCard({
-    super.key,
-    required this.templateId,
-    required this.label,
-    required this.selected,
-    required this.accentColor,
-    required this.onTap,
-  });
-
-  final String templateId;
-  final String label;
-  final bool selected;
-  final Color accentColor;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-        child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-            border: Border.all(
-              color: selected ? AppColors.primary : Colors.transparent,
-              width: 2,
-            ),
-          ),
-          child: Column(
-            children: [
-              Expanded(
-                child: Stack(
-                  alignment: Alignment.topRight,
-                  children: [
-                    Center(
-                      child: TemplateMiniature(
-                        templateId: templateId,
-                        accentColor: accentColor,
-                        width: 106,
-                        height: 138,
-                      ),
-                    ),
-                    if (selected)
-                      const CircleAvatar(
-                        radius: 12,
-                        backgroundColor: AppColors.primary,
-                        child: Icon(
-                          Icons.check,
-                          color: AppColors.background,
-                          size: 16,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        color: AppColors.primaryText,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  if (selected)
-                    const Icon(
-                      Icons.check_circle,
-                      color: AppColors.primary,
-                      size: 18,
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 }
 

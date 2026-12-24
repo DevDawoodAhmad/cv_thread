@@ -9,6 +9,7 @@ class AtsCheck {
     required this.points,
     required this.maximumPoints,
     required this.suggestion,
+    this.sectionType = 'personal',
   });
 
   final String title;
@@ -17,6 +18,7 @@ class AtsCheck {
   final int points;
   final int maximumPoints;
   final String suggestion;
+  final String sectionType;
 }
 
 class AtsReport {
@@ -40,9 +42,7 @@ class AtsChecker {
   const AtsChecker();
 
   AtsReport evaluate(ResumeEditorData data) {
-    final visibleSections = data.sections
-        .where((section) => section.section.isVisible)
-        .toList(growable: false);
+    final visibleSections = data.forOutput.sections;
     final personal = _section(visibleSections, 'personal');
     final personalEntry = personal == null || personal.entries.isEmpty
         ? null
@@ -120,6 +120,7 @@ class AtsChecker {
         passed: experience,
         points: 10,
         suggestion: 'Add at least one relevant role to Experience.',
+        sectionType: 'experience',
       ),
       _check(
         title: 'Education section',
@@ -127,6 +128,7 @@ class AtsChecker {
         passed: education,
         points: 8,
         suggestion: 'Add a degree, course, or other relevant education.',
+        sectionType: 'education',
       ),
       _check(
         title: 'Skills section',
@@ -134,6 +136,7 @@ class AtsChecker {
         passed: skills,
         points: 7,
         suggestion: 'Add role-relevant skills using concise keywords.',
+        sectionType: 'skills',
       ),
       _check(
         title: 'Achievement bullets',
@@ -141,6 +144,7 @@ class AtsChecker {
         passed: bullets.length >= 3,
         points: 10,
         suggestion: 'Add at least three concise achievement bullets.',
+        sectionType: 'experience',
       ),
       _check(
         title: 'Bullet detail',
@@ -149,6 +153,7 @@ class AtsChecker {
         points: 10,
         suggestion:
             'Expand short bullets with the action, context, and outcome.',
+        sectionType: 'experience',
       ),
       _check(
         title: 'Strong action verbs',
@@ -157,6 +162,7 @@ class AtsChecker {
         points: 15,
         suggestion:
             'Start bullets with verbs such as Built, Led, Improved, or Delivered.',
+        sectionType: 'experience',
       ),
       _check(
         title: 'Quantified impact',
@@ -165,6 +171,7 @@ class AtsChecker {
         points: 15,
         suggestion:
             'Add a real number, percentage, time, or scale to show your impact.',
+        sectionType: 'experience',
       ),
     ]);
   }
@@ -175,6 +182,7 @@ class AtsChecker {
     required bool passed,
     required int points,
     required String suggestion,
+    String sectionType = 'personal',
   }) {
     return AtsCheck(
       title: title,
@@ -183,6 +191,7 @@ class AtsChecker {
       points: passed ? points : 0,
       maximumPoints: points,
       suggestion: suggestion,
+      sectionType: sectionType,
     );
   }
 

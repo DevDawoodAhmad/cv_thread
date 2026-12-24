@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
@@ -6,16 +7,19 @@ import 'package:cv_thread/domain/models/bullet.dart';
 import 'package:cv_thread/domain/models/entry.dart';
 import 'package:cv_thread/domain/models/personal_details.dart';
 import 'package:cv_thread/domain/models/resume.dart';
+import 'package:cv_thread/domain/models/resume_date_format.dart';
 import 'package:cv_thread/domain/models/resume_editor_data.dart';
 import 'package:cv_thread/domain/models/section.dart';
 import 'package:cv_thread/domain/repositories/resume_editor_repository.dart';
 import 'package:cv_thread/features/editor/presentation/editor_providers.dart';
 import 'package:cv_thread/features/export/export_resume_screen.dart';
+import 'package:cv_thread/features/export/services/cover_letter_pdf_generator.dart';
 import 'package:cv_thread/features/export/services/resume_pdf_generator.dart';
 import 'package:cv_thread/features/export/services/resume_docx_generator.dart';
 import 'package:cv_thread/features/smart_phrases/ats_checker_screen.dart';
 import 'package:cv_thread/features/smart_phrases/services/ats_checker.dart';
 import 'package:cv_thread/features/smart_phrases/smart_tools_screen.dart';
+import 'package:cv_thread/features/templates/template_catalog.dart';
 import 'package:cv_thread/features/resumes_list/presentation/resumes_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,6 +28,22 @@ import 'package:flutter_test/flutter_test.dart';
 const _resumeId = 91;
 
 void main() {
+  test('builds a cover letter PDF locally with a sanitized filename', () async {
+    final generator = const CoverLetterPdfGenerator();
+    final bytes = await generator.buildPdf(
+      name: 'Ada Lovelace',
+      role: 'Systems Engineer',
+      recipient: 'Dear Hiring Manager,',
+      body: 'I am interested in the role.\n\nI bring relevant experience.',
+    );
+
+    expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+    expect(
+      CoverLetterPdfGenerator.sanitizeFilename('Ada / Lovelace.pdf'),
+      'Ada_Lovelace',
+    );
+  });
+
   test(
     'builds a selectable-text A4 PDF from the saved resume hierarchy',
     () async {
@@ -36,8 +56,73 @@ void main() {
     },
   );
 
-  test('builds a valid OpenXML Word archive from the saved resume', () {
-    final bytes = const ResumeDocxGenerator().buildDocx(_completeResume());
+  test(
+    'long CV exports retain later content across PDF pages and DOCX tables',
+    () async {
+      final source = _completeResume();
+      final experience = source.sectionOf('experience')!;
+      final longExperience = ResumeEditorSection(
+        section: experience.section,
+        entries: [
+          for (var index = 0; index < 36; index++)
+            ResumeEditorEntry(
+              entry: Entry(
+                id: 100 + index,
+                sectionId: experience.section.id!,
+                title: 'Systems Engineering Role $index',
+                subtitle: 'Research and Development Group $index',
+                isCurrent: false,
+                startDate: '2021-01',
+                endDate: '2022-01',
+                sortOrder: index,
+              ),
+              bullets: [
+                for (var bulletIndex = 0; bulletIndex < 3; bulletIndex++)
+                  Bullet(
+                    id: 1000 + index * 3 + bulletIndex,
+                    entryId: 100 + index,
+                    content:
+                        'Delivered reliable offline-first tools for complex '
+                        'workflows, improving team throughput by ${index + 1}%.',
+                    sortOrder: bulletIndex,
+                  ),
+              ],
+            ),
+        ],
+      );
+      final longDocument = ResumeEditorData(
+        resume: source.resume,
+        sections: [
+          for (final section in source.sections)
+            if (section.section.type == 'experience')
+              longExperience
+            else
+              section,
+        ],
+      );
+
+      final pdf = await const ResumePdfGenerator().buildPdf(longDocument);
+      final pdfSource = latin1.decode(pdf);
+      expect(
+        RegExp(r'/Type\s*/Page\b').allMatches(pdfSource).length,
+        greaterThan(1),
+      );
+
+      final docx = await const ResumeDocxGenerator().buildDocx(longDocument);
+      final archive = ZipDecoder().decodeBytes(docx);
+      final documentXml = utf8.decode(
+        archive.findFile('word/document.xml')!.content as List<int>,
+      );
+      expect(documentXml, contains('Systems Engineering Role 35'));
+      expect(documentXml, contains('<w:tbl>'));
+      expect(documentXml, contains('SKILLS'));
+    },
+  );
+
+  test('builds a valid OpenXML Word archive from the saved resume', () async {
+    final bytes = await const ResumeDocxGenerator().buildDocx(
+      _completeResume(),
+    );
 
     expect(bytes, isNotEmpty);
     expect(String.fromCharCodes(bytes.take(2)), 'PK');
@@ -49,7 +134,16 @@ void main() {
   });
 
   test('builds supported layouts with an invalid accent fallback', () async {
-    for (final templateId in ['modern', 'minimal', 'classic']) {
+    for (final templateId in [
+      'modern',
+      'minimal',
+      'classic',
+      'executive',
+      'split_sidebar',
+      'ats_clean',
+      'timeline',
+      'photo_header',
+    ]) {
       final source = _completeResume();
       final document = ResumeEditorData(
         resume: source.resume.copyWith(
@@ -64,12 +158,123 @@ void main() {
     }
   });
 
+  test('Timeline and Photo Header styles reach PDF and DOCX exports', () async {
+    final source = _completeResume();
+    final timeline = ResumeEditorData(
+      resume: source.resume.copyWith(templateId: 'timeline'),
+      sections: source.sections,
+    );
+    final photoHeader = ResumeEditorData(
+      resume: source.resume.copyWith(templateId: 'photo_header'),
+      sections: source.sections,
+    );
+    final pdfGenerator = const ResumePdfGenerator();
+    final timelinePdf = await pdfGenerator.buildPdf(timeline);
+    final photoHeaderPdf = await pdfGenerator.buildPdf(photoHeader);
+    expect(timelinePdf, isNot(equals(photoHeaderPdf)));
+
+    final timelineDocx = await const ResumeDocxGenerator().buildDocx(timeline);
+    final photoHeaderDocx = await const ResumeDocxGenerator().buildDocx(
+      photoHeader,
+    );
+    String documentXml(Uint8List bytes) {
+      final file = ZipDecoder()
+          .decodeBytes(bytes)
+          .files
+          .singleWhere((file) => file.name == 'word/document.xml');
+      return utf8.decode(file.content as List<int>);
+    }
+
+    expect(documentXml(timelineDocx), contains('●  Senior Engineer'));
+    expect(documentXml(timelineDocx), contains('<w:left'));
+    expect(documentXml(photoHeaderDocx), contains('<w:shd w:fill="0E9488"/>'));
+  });
+
   test('sanitizes PDF filenames for local save and share actions', () {
     expect(
       ResumePdfGenerator.sanitizeFilename('../Jane / Doe?.pdf'),
       'Jane_Doe',
     );
     expect(ResumePdfGenerator.sanitizeFilename('   '), 'resume');
+    expect(ResumePdfGenerator.sanitizeFilename('Ada.pdf.pdf'), 'Ada');
+    expect(ResumeDocxGenerator.sanitizeFilename('Ada.docx.docx'), 'Ada');
+  });
+
+  test('normalizes dates and lets current roles override end dates', () {
+    expect(ResumeDateFormat.format('2024-01'), 'Jan 2024');
+    expect(
+      ResumeDateFormat.range(
+        startDate: '2024-01',
+        endDate: '2025-03',
+        isCurrent: true,
+      ),
+      'Jan 2024 - Present',
+    );
+  });
+
+  test(
+    'template metadata identifies photo support and ATS no-photo layouts',
+    () {
+      final templates = {
+        for (final template in cvTemplateOptions) template.id: template,
+      };
+      expect(templates, hasLength(8));
+      expect(templates['photo_header']!.supportsPhoto, isTrue);
+      expect(templates['modern']!.supportsPhoto, isTrue);
+      expect(templates['ats_clean']!.supportsPhoto, isFalse);
+      expect(templates['minimal']!.supportsPhoto, isFalse);
+      expect(templates['timeline']!.label, 'Timeline');
+    },
+  );
+
+  test('empty entries and bullets are pruned from export data', () async {
+    final complete = _completeResume();
+    final sections = [
+      for (final section in complete.sections)
+        if (section.section.type == 'experience')
+          ResumeEditorSection(
+            section: section.section,
+            entries: [
+              ...section.entries,
+              ResumeEditorEntry(
+                entry: Entry(
+                  id: 90,
+                  sectionId: section.section.id!,
+                  title: ' ',
+                  isCurrent: false,
+                  sortOrder: 1,
+                ),
+                bullets: const [
+                  Bullet(id: 90, entryId: 90, content: ' \t ', sortOrder: 0),
+                ],
+              ),
+            ],
+          )
+        else
+          section,
+    ];
+    final source = ResumeEditorData(
+      resume: complete.resume,
+      sections: sections,
+    );
+
+    expect(source.sectionOf('experience')!.entries, hasLength(2));
+    expect(source.forOutput.sectionOf('experience')!.entries, hasLength(1));
+    expect(
+      source.forOutput.sectionOf('experience')!.entries.single.bullets,
+      hasLength(2),
+    );
+    final docx = await const ResumeDocxGenerator().buildDocx(source);
+    String xmlFor(Uint8List bytes) {
+      final file = ZipDecoder()
+          .decodeBytes(bytes)
+          .files
+          .singleWhere((file) => file.name == 'word/document.xml');
+      return utf8.decode(file.content as List<int>);
+    }
+
+    final cleanDocx = await const ResumeDocxGenerator().buildDocx(complete);
+    expect(xmlFor(docx), xmlFor(cleanDocx));
   });
 
   test('complete resume scores higher and missing content is actionable', () {
@@ -118,7 +323,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Cover Letter / ATS Checker'));
+    await tester.tap(find.text('ATS Checker'));
     await tester.pumpAndSettle();
 
     expect(find.byType(AtsCheckerScreen), findsOneWidget);
@@ -400,6 +605,17 @@ class _MemoryResumeEditorRepository implements ResumeEditorRepository {
   @override
   Future<void> savePersonalDetails(int resumeId, PersonalDetails details) =>
       throw UnimplementedError();
+
+  @override
+  Future<Section> addSection(int resumeId, String title) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Section> renameSection(int sectionId, String title) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> deleteSection(int sectionId) => throw UnimplementedError();
 
   @override
   Future<void> reorderSections(int resumeId, List<int> sectionIds) =>

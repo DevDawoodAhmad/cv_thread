@@ -11,6 +11,36 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('Home smart tool cards have equal heights on narrow screens', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          resumeRepositoryProvider.overrideWith(
+            (ref) async => _MemoryResumeRepository(),
+          ),
+        ],
+        child: MaterialApp(theme: AppTheme.dark, home: ResumesHomeScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final phraseCard = tester.getSize(
+      find.byKey(const ValueKey('home_smart_phrase_card')),
+    );
+    final atsCard = tester.getSize(
+      find.byKey(const ValueKey('home_ats_checker_card')),
+    );
+    expect(phraseCard.height, atsCard.height);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('empty state creates a resume and default sections', (
     tester,
   ) async {
@@ -31,10 +61,13 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Product Designer');
     await tester.tap(find.widgetWithText(FilledButton, 'Create'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('template-card-minimal')));
+    await tester.tap(find.byKey(const ValueKey('confirm_template_first')));
+    await tester.pumpAndSettle();
 
     expect(find.text('Product Designer'), findsOneWidget);
-    expect(find.text('editorial'), findsOneWidget);
     final created = (await repository.getAll()).single;
+    expect(created.templateId, 'minimal');
     expect(repository.sectionsFor(created.id!), hasLength(4));
   });
 

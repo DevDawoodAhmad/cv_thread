@@ -6,11 +6,10 @@ import '../../core/theme/cv_typography.dart';
 import '../../domain/models/resume_editor_data.dart';
 import '../editor/presentation/editor_providers.dart';
 import '../export/export_resume_screen.dart';
-import '../templates/template_catalog.dart';
-import '../templates/widgets/template_miniature.dart';
+import '../templates/widgets/template_selector_strip.dart';
 import 'widgets/resume_document_preview.dart';
 
-enum _PreviewCustomization { color, font, layout }
+enum _PreviewCustomization { color, font }
 
 const _accentPalette = [
   (label: 'Mint teal', value: '#2DD4BF'),
@@ -97,9 +96,13 @@ class _ResumePreviewScreenState extends ConsumerState<ResumePreviewScreen> {
                           color: AppColors.primary,
                         ),
                         SizedBox(width: 8),
-                        Text(
-                          'A4 page size · Recommended',
-                          style: TextStyle(color: AppColors.secondaryText),
+                        Expanded(
+                          child: Text(
+                            'A4 page size · Recommended',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: AppColors.secondaryText),
+                          ),
                         ),
                       ],
                     ),
@@ -116,18 +119,29 @@ class _ResumePreviewScreenState extends ConsumerState<ResumePreviewScreen> {
       ),
       bottomNavigationBar: data == null
           ? null
-          : _StyleCustomizationPanel(
-              data: data,
-              activePanel: _activePanel,
-              textScale: _textScale,
-              isUpdatingStyle: _isUpdatingStyle,
-              onPanelSelected: (panel) => setState(() => _activePanel = panel),
-              onTextScaleChanged: (scale) => setState(() => _textScale = scale),
-              onAccentSelected: (value) => _updateStyle(accentColor: value),
-              onHeadingFontSelected: (value) =>
-                  _updateStyle(headingFont: value),
-              onBodyFontSelected: (value) => _updateStyle(bodyFont: value),
-              onTemplateSelected: (value) => _updateStyle(templateId: value),
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TemplateSelectorStrip(
+                  selectedTemplateId: data.resume.templateId,
+                  accentColor: _parseAccentColor(data.resume.accentColor),
+                  onSelected: (value) => _updateStyle(templateId: value),
+                ),
+                _StyleCustomizationPanel(
+                  data: data,
+                  activePanel: _activePanel,
+                  textScale: _textScale,
+                  isUpdatingStyle: _isUpdatingStyle,
+                  onPanelSelected: (panel) =>
+                      setState(() => _activePanel = panel),
+                  onTextScaleChanged: (scale) =>
+                      setState(() => _textScale = scale),
+                  onAccentSelected: (value) => _updateStyle(accentColor: value),
+                  onHeadingFontSelected: (value) =>
+                      _updateStyle(headingFont: value),
+                  onBodyFontSelected: (value) => _updateStyle(bodyFont: value),
+                ),
+              ],
             ),
     );
   }
@@ -176,7 +190,6 @@ class _StyleCustomizationPanel extends StatelessWidget {
     required this.onAccentSelected,
     required this.onHeadingFontSelected,
     required this.onBodyFontSelected,
-    required this.onTemplateSelected,
   });
 
   final ResumeEditorData data;
@@ -188,7 +201,6 @@ class _StyleCustomizationPanel extends StatelessWidget {
   final ValueChanged<String> onAccentSelected;
   final ValueChanged<String> onHeadingFontSelected;
   final ValueChanged<String> onBodyFontSelected;
-  final ValueChanged<String> onTemplateSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -219,7 +231,6 @@ class _StyleCustomizationPanel extends StatelessWidget {
                         child: Text(switch (panel) {
                           _PreviewCustomization.color => 'Color',
                           _PreviewCustomization.font => 'Font',
-                          _PreviewCustomization.layout => 'Layout',
                         }),
                       ),
                     ),
@@ -233,11 +244,10 @@ class _StyleCustomizationPanel extends StatelessWidget {
               child: Align(
                 alignment: switch (activePanel) {
                   _PreviewCustomization.color => Alignment.centerLeft,
-                  _PreviewCustomization.font => Alignment.center,
-                  _PreviewCustomization.layout => Alignment.centerRight,
+                  _PreviewCustomization.font => Alignment.centerRight,
                 },
                 child: FractionallySizedBox(
-                  widthFactor: 1 / 3,
+                  widthFactor: 1 / 2,
                   child: ColoredBox(color: AppColors.primary),
                 ),
               ),
@@ -260,11 +270,6 @@ class _StyleCustomizationPanel extends StatelessWidget {
                 onHeadingSelected: onHeadingFontSelected,
                 onBodySelected: onBodyFontSelected,
                 onTextScaleChanged: onTextScaleChanged,
-              ),
-              _PreviewCustomization.layout => _LayoutOptions(
-                selectedTemplateId: data.resume.templateId,
-                accentColor: _parseAccentColor(data.resume.accentColor),
-                onSelected: onTemplateSelected,
               ),
             },
           ],
@@ -457,70 +462,6 @@ class _PanelLabel extends StatelessWidget {
           color: AppColors.secondaryText,
           fontWeight: FontWeight.w600,
         ),
-      ),
-    );
-  }
-}
-
-class _LayoutOptions extends StatelessWidget {
-  const _LayoutOptions({
-    required this.selectedTemplateId,
-    required this.accentColor,
-    required this.onSelected,
-  });
-
-  final String selectedTemplateId;
-  final Color accentColor;
-  final ValueChanged<String> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 112,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        itemCount: cvTemplateOptions.length,
-        separatorBuilder: (context, index) => const SizedBox(width: 10),
-        itemBuilder: (context, index) {
-          final template = cvTemplateOptions[index];
-          final selected = template.id == selectedTemplateId;
-          return InkWell(
-            key: ValueKey('layout-template-${template.id}'),
-            onTap: () => onSelected(template.id),
-            borderRadius: BorderRadius.circular(8),
-            child: Column(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(7),
-                    border: Border.all(
-                      color: selected ? AppColors.primary : Colors.transparent,
-                      width: 2,
-                    ),
-                  ),
-                  child: TemplateMiniature(
-                    templateId: template.id,
-                    accentColor: accentColor,
-                    width: 52,
-                    height: 66,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  template.label,
-                  style: TextStyle(
-                    color: selected
-                        ? AppColors.primary
-                        : AppColors.secondaryText,
-                    fontSize: 10,
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
       ),
     );
   }

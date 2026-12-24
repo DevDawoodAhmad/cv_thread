@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,9 +10,13 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/models/resume_editor_data.dart';
 import '../editor/presentation/editor_providers.dart';
+import '../editor/user_details_editor_screen.dart';
+import '../notifications/notification_preferences.dart';
 import '../smart_phrases/ats_checker_screen.dart';
 import 'services/resume_docx_generator.dart';
 import 'services/resume_pdf_generator.dart';
+import 'services/bracket_placeholder_finder.dart';
+import '../import_export/resume_json_codec.dart';
 
 class ExportResumeScreen extends ConsumerStatefulWidget {
   const ExportResumeScreen({required this.resumeId, super.key});
@@ -21,14 +27,38 @@ class ExportResumeScreen extends ConsumerStatefulWidget {
   ConsumerState<ExportResumeScreen> createState() => _ExportResumeScreenState();
 }
 
-class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen> {
+class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
+    with WidgetsBindingObserver {
   String? _filename;
   bool _isExporting = false;
+  bool _wasBackgrounded = false;
   final _generator = const ResumePdfGenerator();
   final _docxGenerator = const ResumeDocxGenerator();
+  final _placeholderFinder = const BracketPlaceholderFinder();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _wasBackgrounded = true;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(notificationPreferencesProvider);
     final editor = ref.watch(resumeEditorProvider(widget.resumeId));
 
     return Scaffold(
@@ -59,6 +89,7 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen> {
     final filename = ResumePdfGenerator.sanitizeFilename(
       _filename ?? defaultFilename,
     );
+    final placeholders = _placeholderFinder.find(data);
 
     return ListView(
       padding: const EdgeInsets.all(AppTheme.horizontalScreenInset),
@@ -150,6 +181,51 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen> {
           ),
         ),
         const SizedBox(height: 20),
+        if (placeholders.isNotEmpty) ...[
+          Container(
+            key: const ValueKey('export_placeholder_warning'),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: const Color(0x2EFF7A66),
+              borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${placeholders.length} bracket placeholder'
+                  '${placeholders.length == 1 ? '' : 's'} still need your details.',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: AppColors.primaryText,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'For example: ${placeholders.first.token} · '
+                  '${placeholders.first.sectionTitle}',
+                  style: const TextStyle(color: AppColors.secondaryText),
+                ),
+                TextButton.icon(
+                  key: const ValueKey('review_export_placeholder'),
+                  onPressed: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (context) => UserDetailsEditorScreen(
+                        resumeId: widget.resumeId,
+                        initialStep: _editorStepForSection(
+                          placeholders.first.sectionType,
+                        ),
+                      ),
+                    ),
+                  ),
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: Text('Review ${placeholders.first.sectionTitle}'),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
         SizedBox(
           width: double.infinity,
           child: FilledButton.icon(
@@ -179,6 +255,16 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen> {
             onPressed: _isExporting ? null : () => _exportWord(data, filename),
             icon: const Icon(Icons.description_outlined),
             label: const Text('Export Word (.docx)'),
+          ),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            key: const ValueKey('export_json_backup_action'),
+            onPressed: _isExporting ? null : () => _backupJson(data, filename),
+            icon: const Icon(Icons.backup_outlined),
+            label: const Text('Back up JSON'),
           ),
         ),
         const SizedBox(height: 12),
@@ -276,7 +362,7 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen> {
           onLayout: (_) => _generator.buildPdf(data),
         );
       }
-    });
+    }, format: 'PDF');
   }
 
   Future<void> _printOrSave(ResumeEditorData data, String filename) async {
@@ -285,19 +371,19 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen> {
         name: '$filename.pdf',
         onLayout: (_) => _generator.buildPdf(data),
       );
-    });
+    }, format: 'PDF');
   }
 
   Future<void> _share(ResumeEditorData data, String filename) async {
     await _runExport(() async {
       final bytes = await _generator.buildPdf(data);
       await Printing.sharePdf(bytes: bytes, filename: '$filename.pdf');
-    });
+    }, format: 'PDF');
   }
 
   Future<void> _exportWord(ResumeEditorData data, String filename) async {
     await _runExport(() async {
-      final bytes = _docxGenerator.buildDocx(data);
+      final bytes = await _docxGenerator.buildDocx(data);
       final docxName = '$filename.docx';
       await SharePlus.instance.share(
         ShareParams(
@@ -314,16 +400,43 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen> {
           downloadFallbackEnabled: true,
         ),
       );
-    });
+    }, format: 'Word');
   }
 
-  Future<void> _runExport(Future<void> Function() action) async {
+  Future<void> _backupJson(ResumeEditorData data, String filename) async {
+    await _runExport(() async {
+      final json = await const ResumeJsonCodec().encode(data);
+      final jsonName = '${ResumePdfGenerator.sanitizeFilename(filename)}.json';
+      await SharePlus.instance.share(
+        ShareParams(
+          title: jsonName,
+          files: [
+            XFile.fromData(
+              utf8.encode(json),
+              mimeType: 'application/json',
+              name: jsonName,
+            ),
+          ],
+          fileNameOverrides: [jsonName],
+          downloadFallbackEnabled: true,
+        ),
+      );
+    }, format: 'JSON');
+  }
+
+  Future<void> _runExport(
+    Future<void> Function() action, {
+    required String format,
+  }) async {
     if (_isExporting) {
       return;
     }
+    _wasBackgrounded = false;
     setState(() => _isExporting = true);
+    var completed = false;
     try {
       await action();
+      completed = true;
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -335,7 +448,36 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen> {
         setState(() => _isExporting = false);
       }
     }
+    final notificationsEnabled =
+        ref.read(notificationPreferencesProvider).asData?.value.enabled ??
+        false;
+    if (completed && _wasBackgrounded && notificationsEnabled) {
+      try {
+        await ref
+            .read(localNotificationGatewayProvider)
+            .showExportCompleted(format);
+      } catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                '$format export completed, but its local notification failed: $error',
+              ),
+            ),
+          );
+        }
+      }
+    }
   }
+
+  int _editorStepForSection(String sectionType) =>
+      switch (sectionType.toLowerCase()) {
+        'education' => 1,
+        'experience' => 2,
+        'skills' => 3,
+        'extras' => 4,
+        _ => 0,
+      };
 }
 
 class _ExportError extends StatelessWidget {
