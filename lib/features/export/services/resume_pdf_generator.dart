@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../../../core/app_config.dart';
 import '../../../domain/models/bullet.dart';
 import '../../../domain/models/entry.dart';
 import '../../../domain/models/personal_details.dart';
@@ -58,7 +59,7 @@ class ResumePdfGenerator {
         : null;
     final pdf = pw.Document(
       title: _safePdfText(output.resume.title),
-      author: 'Skill Studio',
+      author: AppConfig.appName,
     );
     final accent = _parseAccent(output.resume.accentColor);
     final bodyFont = pw.Font.helvetica();

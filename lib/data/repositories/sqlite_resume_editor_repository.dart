@@ -131,6 +131,74 @@ class SqliteResumeEditorRepository implements ResumeEditorRepository {
   }
 
   @override
+  Future<Section> addSection(int resumeId, String title) {
+    final normalizedTitle = _requireSectionTitle(title);
+    return _database.transaction((transaction) async {
+      final resume = await ResumeDao(transaction).getById(resumeId);
+      if (resume == null) {
+        throw StateError('Resume $resumeId does not exist.');
+      }
+      final sectionDao = SectionDao(transaction);
+      await _ensureDefaultSections(sectionDao, resumeId);
+      final sections = await sectionDao.getByResumeId(resumeId);
+      final nextOrder = sections.fold<int>(
+        0,
+        (maximum, section) =>
+            section.sortOrder >= maximum ? section.sortOrder + 1 : maximum,
+      );
+      final section = Section(
+        resumeId: resumeId,
+        type: 'custom',
+        title: normalizedTitle,
+        sortOrder: nextOrder,
+        isVisible: true,
+      );
+      final id = await sectionDao.insert(section);
+      final created = await sectionDao.getById(id);
+      if (created == null) {
+        throw StateError('The new section could not be loaded.');
+      }
+      return created;
+    });
+  }
+
+  @override
+  Future<Section> renameSection(int sectionId, String title) {
+    final normalizedTitle = _requireSectionTitle(title);
+    return _database.transaction((transaction) async {
+      final sectionDao = SectionDao(transaction);
+      final section = await sectionDao.getById(sectionId);
+      if (section == null || section.type != 'custom') {
+        throw StateError('Only a saved custom section can be renamed.');
+      }
+      final updated = section.copyWith(title: normalizedTitle);
+      if (await sectionDao.update(updated) == 0) {
+        throw StateError('The custom section could not be renamed.');
+      }
+      return updated;
+    });
+  }
+
+  @override
+  Future<void> deleteSection(int sectionId) {
+    return _database.transaction((transaction) async {
+      final sectionDao = SectionDao(transaction);
+      final section = await sectionDao.getById(sectionId);
+      if (section == null || section.type != 'custom') {
+        throw StateError('Only a saved custom section can be deleted.');
+      }
+      if ((await EntryDao(transaction).getBySectionId(sectionId)).isNotEmpty) {
+        throw StateError('Remove the section entries before deleting it.');
+      }
+      await sectionDao.delete(sectionId);
+      await _normalizeSectionOrder(
+        sectionDao,
+        await sectionDao.getByResumeId(section.resumeId),
+      );
+    });
+  }
+
+  @override
   Future<void> savePersonalDetails(int resumeId, PersonalDetails details) {
     return _database.transaction((transaction) async {
       final resume = await ResumeDao(transaction).getById(resumeId);
@@ -248,6 +316,9 @@ class SqliteResumeEditorRepository implements ResumeEditorRepository {
     int resumeId,
   ) async {
     var sections = await sectionDao.getByResumeId(resumeId);
+    final normalizeLegacyDefaultOrder =
+        _findSection(sections, 'personal') == null &&
+        _findSection(sections, 'summary') != null;
     var personal = _findSection(sections, 'personal');
     if (personal == null) {
       final legacySummary = _findSection(sections, 'summary');
@@ -257,7 +328,12 @@ class SqliteResumeEditorRepository implements ResumeEditorRepository {
         );
       } else {
         await sectionDao.insert(
-          _newSection(resumeId, 'personal', 'Personal', sections.length),
+          _newSection(
+            resumeId,
+            'personal',
+            'Personal',
+            _nextSortOrder(sections),
+          ),
         );
       }
     }
@@ -266,14 +342,12 @@ class SqliteResumeEditorRepository implements ResumeEditorRepository {
       sections = await sectionDao.getByResumeId(resumeId);
       if (_findSection(sections, type) == null) {
         await sectionDao.insert(
-          _newSection(resumeId, type, title, sections.length),
+          _newSection(resumeId, type, title, _nextSortOrder(sections)),
         );
       }
     }
 
     sections = await sectionDao.getByResumeId(resumeId);
-    final orderedIds = <int>{};
-    final canonical = <Section>[];
     for (final (type, title) in _requiredSections) {
       final section = _findSection(sections, type);
       if (section == null) {
@@ -284,19 +358,57 @@ class SqliteResumeEditorRepository implements ResumeEditorRepository {
           normalized.title != section.title) {
         await sectionDao.update(normalized);
       }
-      canonical.add(normalized);
-      orderedIds.add(section.id!);
     }
-    final ordered = [
-      ...canonical,
-      ...sections.where((section) => !orderedIds.contains(section.id)),
-    ];
-    for (var index = 0; index < ordered.length; index++) {
-      final section = ordered[index];
+    sections = await sectionDao.getByResumeId(resumeId);
+    if (normalizeLegacyDefaultOrder) {
+      final requiredOrder = {
+        for (var index = 0; index < _requiredSections.length; index++)
+          _requiredSections[index].$1: index,
+      };
+      sections = sections.toList()
+        ..sort((first, second) {
+          final firstOrder =
+              requiredOrder[first.type] ?? _requiredSections.length;
+          final secondOrder =
+              requiredOrder[second.type] ?? _requiredSections.length;
+          if (firstOrder != secondOrder) {
+            return firstOrder.compareTo(secondOrder);
+          }
+          final order = first.sortOrder.compareTo(second.sortOrder);
+          return order != 0 ? order : (first.id ?? 0).compareTo(second.id ?? 0);
+        });
+    }
+    await _normalizeSectionOrder(sectionDao, sections);
+  }
+
+  Future<void> _normalizeSectionOrder(
+    SectionDao sectionDao,
+    List<Section> orderedSections,
+  ) async {
+    for (var index = 0; index < orderedSections.length; index++) {
+      final section = orderedSections[index];
       if (section.sortOrder != index) {
         await sectionDao.update(section.copyWith(sortOrder: index));
       }
     }
+  }
+
+  int _nextSortOrder(List<Section> sections) => sections.fold<int>(
+    0,
+    (maximum, section) =>
+        section.sortOrder >= maximum ? section.sortOrder + 1 : maximum,
+  );
+
+  String _requireSectionTitle(String title) {
+    final trimmed = title.trim();
+    if (trimmed.isEmpty || trimmed.length > 60) {
+      throw ArgumentError.value(
+        title,
+        'title',
+        'Section titles must contain 1 to 60 characters.',
+      );
+    }
+    return trimmed;
   }
 
   Section? _findSection(List<Section> sections, String type) {

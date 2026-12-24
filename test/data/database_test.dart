@@ -7,11 +7,16 @@ import 'package:cv_thread/data/daos/entry_dao.dart';
 import 'package:cv_thread/data/daos/resume_dao.dart';
 import 'package:cv_thread/data/daos/section_dao.dart';
 import 'package:cv_thread/data/local/app_database.dart';
+import 'package:cv_thread/data/repositories/sqlite_resume_editor_repository.dart';
 import 'package:cv_thread/data/repositories/sqlite_resume_repository.dart';
 import 'package:cv_thread/domain/models/bullet.dart';
 import 'package:cv_thread/domain/models/entry.dart';
 import 'package:cv_thread/domain/models/resume.dart';
+import 'package:cv_thread/domain/models/resume_editor_data.dart';
 import 'package:cv_thread/domain/models/section.dart';
+import 'package:cv_thread/features/export/services/resume_docx_generator.dart';
+import 'package:cv_thread/features/export/services/resume_pdf_generator.dart';
+import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as path;
 import 'package:sqflite/sqflite.dart' as sqflite;
@@ -288,5 +293,175 @@ void main() {
     expect(restored.includePhoto, isTrue);
     expect(legacy.photoPath, isNull);
     expect(legacy.includePhoto, isFalse);
+  });
+
+  test(
+    'custom sections retain names and order through preview and DOCX export',
+    () async {
+      final resume = await SqliteResumeRepository(database)
+          .createWithDefaultSections(
+            const Resume(
+              title: 'Custom Sections',
+              templateId: 'ats_clean',
+              accentColor: '#0E9488',
+              headingFont: 'Inter',
+              bodyFont: 'Inter',
+              updatedAt: '2026-12-24T00:00:00.000Z',
+              createdAt: '2026-12-24T00:00:00.000Z',
+            ),
+          );
+      final editorRepository = SqliteResumeEditorRepository(database);
+      final initial = await editorRepository.load(resume.id!);
+      final added = await editorRepository.addSection(resume.id!, 'Projects');
+      final renamed = await editorRepository.renameSection(
+        added.id!,
+        'Publications',
+      );
+      final entry = await editorRepository.addEntry(
+        Entry(
+          sectionId: renamed.id!,
+          title: 'Offline Resume Import',
+          isCurrent: false,
+          sortOrder: 0,
+        ),
+      );
+      await editorRepository.addBullet(
+        Bullet(
+          entryId: entry.id!,
+          content: 'Built a deterministic offline import workflow.',
+          sortOrder: 0,
+        ),
+      );
+      final education = initial.sectionOf('education')!;
+      await editorRepository.addEntry(
+        Entry(
+          sectionId: education.section.id!,
+          title: 'Systems Engineering',
+          subtitle: 'Local University',
+          isCurrent: false,
+          sortOrder: 0,
+        ),
+      );
+      final sectionIds = [
+        renamed.id!,
+        for (final section in initial.sections) section.section.id!,
+      ];
+      await editorRepository.reorderSections(resume.id!, sectionIds);
+
+      final orderedData = await editorRepository.load(resume.id!);
+      expect(orderedData.sections.first.section.title, 'Publications');
+      expect(
+        orderedData.forOutput.sections.first.section.title,
+        'Publications',
+      );
+      await expectLater(
+        editorRepository.deleteSection(renamed.id!),
+        throwsA(isA<StateError>()),
+      );
+
+      final docx = await const ResumeDocxGenerator().buildDocx(orderedData);
+      final archive = ZipDecoder().decodeBytes(docx);
+      final documentXml = String.fromCharCodes(
+        archive.findFile('word/document.xml')!.content as List<int>,
+      );
+      expect(documentXml, contains('PUBLICATIONS'));
+      expect(
+        documentXml.indexOf('PUBLICATIONS'),
+        lessThan(documentXml.indexOf('EDUCATION')),
+      );
+      expect(
+        await const ResumePdfGenerator().buildPdf(orderedData),
+        isNotEmpty,
+      );
+
+      await editorRepository.deleteEntry(entry.id!);
+      await editorRepository.deleteSection(renamed.id!);
+      expect(
+        (await editorRepository.load(
+          resume.id!,
+        )).sections.any((section) => section.section.id == renamed.id),
+        isFalse,
+      );
+    },
+  );
+
+  test('imports resume hierarchy into a new ordered SQLite draft', () async {
+    final imported = ResumeEditorData(
+      resume: const Resume(
+        title: 'Imported systems CV',
+        templateId: 'ats_clean',
+        accentColor: '#1E3A5F',
+        headingFont: 'Inter',
+        bodyFont: 'Inter',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+        createdAt: '2025-01-01T00:00:00.000Z',
+      ),
+      sections: [
+        ResumeEditorSection(
+          section: const Section(
+            resumeId: 0,
+            type: 'personal',
+            title: 'Personal',
+            sortOrder: 1,
+            isVisible: true,
+          ),
+          entries: [
+            ResumeEditorEntry(
+              entry: const Entry(
+                sectionId: 0,
+                title: 'Alex Engineer',
+                isCurrent: false,
+                sortOrder: 0,
+              ),
+              bullets: const [],
+            ),
+          ],
+        ),
+        ResumeEditorSection(
+          section: const Section(
+            resumeId: 0,
+            type: 'custom',
+            title: 'Projects',
+            sortOrder: 0,
+            isVisible: true,
+          ),
+          entries: [
+            ResumeEditorEntry(
+              entry: const Entry(
+                sectionId: 0,
+                title: 'Offline CV import',
+                isCurrent: false,
+                sortOrder: 0,
+              ),
+              bullets: const [
+                Bullet(
+                  entryId: 0,
+                  content: 'Preserved through a local database transaction.',
+                  sortOrder: 0,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
+    );
+
+    final created = await SqliteResumeRepository(
+      database,
+    ).createFromImport(imported);
+    final loaded = await SqliteResumeEditorRepository(
+      database,
+    ).load(created.id!);
+
+    expect(created.title, 'Imported systems CV');
+    expect(loaded.sections.first.section.title, 'Projects');
+    expect(
+      loaded.sections.first.entries.single.bullets.single.content,
+      'Preserved through a local database transaction.',
+    );
+    expect(
+      loaded.sections.first.entries.single.entry.id,
+      isNot(imported.sections.last.entries.single.entry.id),
+    );
   });
 }

@@ -8,6 +8,7 @@ import '../../../domain/models/entry.dart';
 import '../../../domain/models/personal_details.dart';
 import '../../../domain/models/resume.dart';
 import '../../../domain/models/resume_editor_data.dart';
+import '../../../domain/models/section.dart';
 import '../../../domain/repositories/bullet_library_repository.dart';
 import '../../../domain/repositories/resume_editor_repository.dart';
 import '../../resumes_list/presentation/resumes_providers.dart';
@@ -148,6 +149,18 @@ class ResumeEditorNotifier extends AsyncNotifier<ResumeEditorData> {
     return _mutate(
       (repository) => repository.reorderSections(resumeId, sectionIds),
     );
+  }
+
+  Future<Section> addSection(String title) {
+    return _mutate((repository) => repository.addSection(resumeId, title));
+  }
+
+  Future<Section> renameSection(int sectionId, String title) {
+    return _mutate((repository) => repository.renameSection(sectionId, title));
+  }
+
+  Future<void> deleteSection(int sectionId) {
+    return _mutate((repository) => repository.deleteSection(sectionId));
   }
 
   Future<void> reload() async {

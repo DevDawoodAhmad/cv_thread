@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/models/resume.dart';
 import '../editor/user_details_editor_screen.dart';
+import '../import_export/import_resume_screen.dart';
 import '../templates/widgets/template_gallery_picker.dart';
 import 'presentation/resumes_providers.dart';
 
@@ -39,12 +40,19 @@ class _ResumesHomeScreenState extends ConsumerState<ResumesHomeScreen> {
             AppTheme.horizontalScreenInset,
             12,
             AppTheme.horizontalScreenInset,
-            28,
+            100,
           ),
           children: [
             _HomeHeader(onOpenProfile: widget.onOpenProfile),
             const SizedBox(height: 22),
             _CreateHeroCard(onCreate: _createResume),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              key: const ValueKey('import_resume_action'),
+              onPressed: _importResume,
+              icon: const Icon(Icons.file_upload_outlined),
+              label: const Text('Import a resume'),
+            ),
             const SizedBox(height: 24),
             _SectionHeading(
               title: 'Smart tools',
@@ -154,6 +162,15 @@ class _ResumesHomeScreenState extends ConsumerState<ResumesHomeScreen> {
             : 'Could not create resume: $error',
       );
       return;
+    }
+  }
+
+  Future<void> _importResume() async {
+    final imported = await Navigator.of(context).push<Resume>(
+      MaterialPageRoute<Resume>(builder: (_) => const ImportResumeScreen()),
+    );
+    if (imported != null && mounted) {
+      await _openEditor(imported);
     }
   }
 

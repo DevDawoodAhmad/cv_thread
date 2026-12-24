@@ -323,6 +323,17 @@ class _MemoryResumeEditorRepository implements ResumeEditorRepository {
       throw UnimplementedError();
 
   @override
+  Future<Section> addSection(int resumeId, String title) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Section> renameSection(int sectionId, String title) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> deleteSection(int sectionId) => throw UnimplementedError();
+
+  @override
   Future<void> reorderSections(int resumeId, List<int> sectionIds) =>
       throw UnimplementedError();
 }

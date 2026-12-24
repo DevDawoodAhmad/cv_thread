@@ -11,5 +11,8 @@ class LocalPhotoStore {
 
   static Future<String> save(XFile photo) => implementation.save(photo);
 
+  static Future<String> saveBytes(List<int> bytes, String extension) =>
+      implementation.saveBytes(bytes, extension);
+
   static Future<Uint8List?> read(String path) => implementation.read(path);
 }

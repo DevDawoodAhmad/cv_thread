@@ -11,6 +11,7 @@ import '../../domain/models/resume_editor_data.dart';
 import '../../domain/models/resume_date_format.dart';
 import '../../widgets/local_profile_photo.dart';
 import 'data/role_recommendations.dart';
+import 'data/rewrite_presets.dart';
 import 'services/local_photo_store.dart';
 import '../templates/template_catalog.dart';
 import '../smart_phrases/smart_phrase_bank_sheet.dart';
@@ -19,7 +20,13 @@ import '../templates/template_selection_screen.dart';
 import 'presentation/editor_providers.dart';
 import '../templates/widgets/template_selector_strip.dart';
 
-const _stepNames = ['Personal', 'Education', 'Experience', 'Skills', 'Extras'];
+const _baseStepNames = [
+  'Personal',
+  'Education',
+  'Experience',
+  'Skills',
+  'Extras',
+];
 
 class UserDetailsEditorScreen extends ConsumerStatefulWidget {
   const UserDetailsEditorScreen({
@@ -65,8 +72,8 @@ class _UserDetailsEditorScreenState
     super.initState();
     _currentStep = widget.initialStep < 0
         ? 0
-        : widget.initialStep >= _stepNames.length
-        ? _stepNames.length - 1
+        : widget.initialStep >= _baseStepNames.length
+        ? _baseStepNames.length - 1
         : widget.initialStep;
   }
 
@@ -99,6 +106,15 @@ class _UserDetailsEditorScreenState
         title: const Text('User Details'),
         backgroundColor: AppColors.background,
         surfaceTintColor: Colors.transparent,
+        actions: [
+          if (data != null)
+            IconButton(
+              key: const ValueKey('manage_resume_sections'),
+              tooltip: 'Manage sections',
+              onPressed: _isSaving ? null : _manageSections,
+              icon: const Icon(Icons.tune),
+            ),
+        ],
       ),
       body: SafeArea(
         top: false,
@@ -115,6 +131,7 @@ class _UserDetailsEditorScreenState
           data: (resumeData) => Column(
             children: [
               _EditorStepper(
+                stepNames: _stepNamesFor(resumeData),
                 currentStep: _currentStep,
                 onStepSelected: _jumpToStep,
               ),
@@ -151,6 +168,26 @@ class _UserDetailsEditorScreenState
   }
 
   Widget _buildCurrentStep(ResumeEditorData data) {
+    final customSections = _customSections(data);
+    if (_currentStep >= _baseStepNames.length) {
+      final customIndex = _currentStep - _baseStepNames.length;
+      if (customIndex >= customSections.length) {
+        return const _MissingSection(title: 'Custom section');
+      }
+      final section = customSections[customIndex];
+      return _buildEntryStep(
+        data,
+        type: section.section.type,
+        sectionOverride: section,
+        title: section.section.title,
+        addLabel: 'Add entry',
+        emptyMessage: 'Add entries to ${section.section.title}.',
+        entryTitleLabel: 'Title',
+        entrySubtitleLabel: 'Details',
+        showBullets: true,
+        showSmartPhrases: true,
+      );
+    }
     return switch (_currentStep) {
       0 => _buildPersonalStep(data),
       1 => _buildEntryStep(
@@ -346,6 +383,7 @@ class _UserDetailsEditorScreenState
   Widget _buildEntryStep(
     ResumeEditorData data, {
     required String type,
+    ResumeEditorSection? sectionOverride,
     required String title,
     required String addLabel,
     required String emptyMessage,
@@ -355,7 +393,7 @@ class _UserDetailsEditorScreenState
     bool showCurrentToggle = false,
     bool showSmartPhrases = false,
   }) {
-    final sectionData = data.sectionOf(type);
+    final sectionData = sectionOverride ?? data.sectionOf(type);
     if (sectionData == null) {
       return _MissingSection(title: title);
     }
@@ -581,7 +619,7 @@ class _UserDetailsEditorScreenState
             key: const ValueKey('open_recommended_section'),
             onPressed: () => _jumpToStep(recommendation.nudgeStep),
             icon: const Icon(Icons.arrow_forward, size: 18),
-            label: Text('Open ${_stepNames[recommendation.nudgeStep]}'),
+            label: Text('Open ${_baseStepNames[recommendation.nudgeStep]}'),
           ),
         ],
       ),
@@ -696,8 +734,38 @@ class _UserDetailsEditorScreenState
   String _descriptionForSection(String type) => switch (type) {
     'education' => 'Add schools, degrees, and relevant dates.',
     'experience' => 'Show your impact with strong, specific achievements.',
+    'custom' => 'Add details and achievements for this section.',
     _ => 'Include relevant work that supports your application.',
   };
+
+  List<ResumeEditorSection> _customSections(ResumeEditorData data) => data
+      .sections
+      .where((section) => section.section.type == 'custom')
+      .toList(growable: false);
+
+  List<String> _stepNamesFor(ResumeEditorData data) => [
+    ..._baseStepNames,
+    for (final section in _customSections(data)) section.section.title,
+  ];
+
+  Future<void> _manageSections() async {
+    await showDialog<void>(
+      context: context,
+      builder: (context) => _SectionManagerDialog(resumeId: widget.resumeId),
+    );
+    if (!mounted) {
+      return;
+    }
+    final data = ref.read(resumeEditorProvider(widget.resumeId)).asData?.value;
+    if (data != null) {
+      final lastStep = _stepNamesFor(data).length - 1;
+      setState(() {
+        if (_currentStep > lastStep) {
+          _currentStep = lastStep;
+        }
+      });
+    }
+  }
 
   Future<void> _addEntry({required int sectionId}) async {
     try {
@@ -833,7 +901,7 @@ class _UserDetailsEditorScreenState
       if (!mounted) {
         return;
       }
-      if (_currentStep < _stepNames.length - 1) {
+      if (_currentStep < _stepNamesFor(data).length - 1) {
         setState(() => _currentStep++);
       } else {
         await Navigator.of(context).push<void>(
@@ -877,15 +945,27 @@ class _UserDetailsEditorScreenState
       return;
     }
 
-    final type = switch (_currentStep) {
-      1 => 'education',
-      2 => 'experience',
-      _ => 'extras',
-    };
-    final section = data.sectionOf(type);
+    final customSections = _customSections(data);
+    final section = _currentStep >= _baseStepNames.length
+        ? (() {
+            final index = _currentStep - _baseStepNames.length;
+            return index < customSections.length ? customSections[index] : null;
+          })()
+        : data.sectionOf(switch (_currentStep) {
+            1 => 'education',
+            2 => 'experience',
+            _ => 'extras',
+          });
     if (section == null) {
-      throw StateError('The $type section could not be found.');
+      throw StateError('The current section could not be found.');
     }
+    await _saveSectionEntries(notifier, section);
+  }
+
+  Future<void> _saveSectionEntries(
+    ResumeEditorNotifier notifier,
+    ResumeEditorSection section,
+  ) async {
     for (final item in section.entries) {
       final entryId = item.entry.id;
       if (entryId == null) {
@@ -936,10 +1016,12 @@ class _UserDetailsEditorScreenState
 
 class _EditorStepper extends StatelessWidget {
   const _EditorStepper({
+    required this.stepNames,
     required this.currentStep,
     required this.onStepSelected,
   });
 
+  final List<String> stepNames;
   final int currentStep;
   final ValueChanged<int> onStepSelected;
 
@@ -947,48 +1029,339 @@ class _EditorStepper extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
-      child: Row(
-        children: [
-          for (var index = 0; index < _stepNames.length; index++)
-            Expanded(
-              child: InkWell(
-                key: ValueKey('editor-step-${_stepNames[index].toLowerCase()}'),
-                onTap: () => onStepSelected(index),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: Column(
-                    children: [
-                      Text(
-                        _stepNames[index],
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: currentStep == index
-                              ? AppColors.primary
-                              : AppColors.secondaryText,
-                          fontWeight: currentStep == index
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                        ),
+      child: SizedBox(
+        height: 42,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: stepNames.length,
+          separatorBuilder: (context, index) => const SizedBox(width: 4),
+          itemBuilder: (context, index) => SizedBox(
+            width: 70,
+            child: InkWell(
+              key: ValueKey('editor-step-${stepNames[index].toLowerCase()}'),
+              onTap: () => onStepSelected(index),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: Column(
+                  children: [
+                    Text(
+                      stepNames[index],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: currentStep == index
+                            ? AppColors.primary
+                            : AppColors.secondaryText,
+                        fontWeight: currentStep == index
+                            ? FontWeight.w700
+                            : FontWeight.w500,
                       ),
-                      const SizedBox(height: 10),
-                      Container(
-                        height: 3,
-                        decoration: BoxDecoration(
-                          color: currentStep == index
-                              ? AppColors.primary
-                              : AppColors.raisedSurface,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
+                    ),
+                    const SizedBox(height: 10),
+                    Container(
+                      height: 3,
+                      decoration: BoxDecoration(
+                        color: currentStep == index
+                            ? AppColors.primary
+                            : AppColors.raisedSurface,
+                        borderRadius: BorderRadius.circular(999),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
-        ],
+          ),
+        ),
       ),
+    );
+  }
+}
+
+class _SectionManagerDialog extends ConsumerStatefulWidget {
+  const _SectionManagerDialog({required this.resumeId});
+
+  final int resumeId;
+
+  @override
+  ConsumerState<_SectionManagerDialog> createState() =>
+      _SectionManagerDialogState();
+}
+
+class _SectionManagerDialogState extends ConsumerState<_SectionManagerDialog> {
+  String? _error;
+
+  @override
+  Widget build(BuildContext context) {
+    final editor = ref.watch(resumeEditorProvider(widget.resumeId));
+    final listHeight = (MediaQuery.sizeOf(context).height * 0.42)
+        .clamp(160.0, 340.0)
+        .toDouble();
+    return AlertDialog(
+      scrollable: true,
+      title: const Text('Manage sections'),
+      content: SizedBox(
+        width: 420,
+        child: editor.when(
+          loading: () => const Center(
+            child: CircularProgressIndicator(color: AppColors.primary),
+          ),
+          error: (error, stackTrace) => Text(
+            'Could not load sections: $error',
+            style: const TextStyle(color: AppColors.aiAccent),
+          ),
+          data: (data) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Drag to reorder. Custom sections with entries must be emptied before deletion.',
+                style: TextStyle(color: AppColors.secondaryText),
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _error!,
+                  style: const TextStyle(color: AppColors.aiAccent),
+                ),
+              ],
+              const SizedBox(height: 8),
+              SizedBox(
+                height: listHeight,
+                child: ReorderableListView.builder(
+                  key: const ValueKey('resume_section_order_list'),
+                  itemCount: data.sections.length,
+                  padding: const EdgeInsets.only(bottom: 48),
+                  onReorder: (oldIndex, newIndex) {
+                    final sections = List.of(data.sections);
+                    if (newIndex > oldIndex) {
+                      newIndex--;
+                    }
+                    final section = sections.removeAt(oldIndex);
+                    sections.insert(newIndex, section);
+                    _saveOrder(
+                      sections
+                          .map((item) => item.section.id!)
+                          .toList(growable: false),
+                    );
+                  },
+                  itemBuilder: (context, index) {
+                    final item = data.sections[index];
+                    final section = item.section;
+                    final isCustom = section.type == 'custom';
+                    final id = section.id;
+                    return ListTile(
+                      key: ValueKey('section-order-$id'),
+                      dense: true,
+                      title: Text(
+                        section.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        '${isCustom ? 'Custom' : 'Built-in'} · '
+                        '${item.entries.length} entries',
+                        style: const TextStyle(
+                          color: AppColors.secondaryText,
+                          fontSize: 11,
+                        ),
+                      ),
+                      leading: ReorderableDragStartListener(
+                        index: index,
+                        child: const Icon(
+                          Icons.drag_handle,
+                          color: AppColors.secondaryText,
+                        ),
+                      ),
+                      trailing: isCustom
+                          ? Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  key: ValueKey('rename-section-$id'),
+                                  tooltip: 'Rename ${section.title}',
+                                  onPressed: () =>
+                                      _renameSection(id!, section.title),
+                                  icon: const Icon(Icons.edit_outlined),
+                                ),
+                                IconButton(
+                                  key: ValueKey('delete-section-$id'),
+                                  tooltip: item.entries.isEmpty
+                                      ? 'Delete ${section.title}'
+                                      : 'Remove entries before deleting',
+                                  onPressed: item.entries.isEmpty
+                                      ? () => _deleteSection(id!)
+                                      : null,
+                                  icon: const Icon(Icons.delete_outline),
+                                ),
+                              ],
+                            )
+                          : null,
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton.icon(
+          key: const ValueKey('add_custom_section'),
+          onPressed: _addSection,
+          icon: const Icon(Icons.add),
+          label: const Text('Add custom section'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Done'),
+        ),
+      ],
+    );
+  }
+
+  Future<String?> _askForTitle({
+    required String heading,
+    String initialValue = '',
+  }) async {
+    return showDialog<String>(
+      context: context,
+      builder: (_) =>
+          _SectionTitleDialog(heading: heading, initialValue: initialValue),
+    );
+  }
+
+  Future<void> _addSection() async {
+    final title = await _askForTitle(heading: 'Add custom section');
+    if (title == null || !mounted) {
+      return;
+    }
+    try {
+      await ref
+          .read(resumeEditorProvider(widget.resumeId).notifier)
+          .addSection(title);
+      if (mounted) {
+        setState(() => _error = null);
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = 'Could not add section: $error');
+      }
+    }
+  }
+
+  Future<void> _renameSection(int sectionId, String currentTitle) async {
+    final title = await _askForTitle(
+      heading: 'Rename section',
+      initialValue: currentTitle,
+    );
+    if (title == null || !mounted) {
+      return;
+    }
+    try {
+      await ref
+          .read(resumeEditorProvider(widget.resumeId).notifier)
+          .renameSection(sectionId, title);
+      if (mounted) {
+        setState(() => _error = null);
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = 'Could not rename section: $error');
+      }
+    }
+  }
+
+  Future<void> _deleteSection(int sectionId) async {
+    try {
+      await ref
+          .read(resumeEditorProvider(widget.resumeId).notifier)
+          .deleteSection(sectionId);
+      if (mounted) {
+        setState(() => _error = null);
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = 'Could not delete section: $error');
+      }
+    }
+  }
+
+  Future<void> _saveOrder(List<int> sectionIds) async {
+    try {
+      await ref
+          .read(resumeEditorProvider(widget.resumeId).notifier)
+          .reorderSections(sectionIds);
+      if (mounted) {
+        setState(() => _error = null);
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = 'Could not reorder sections: $error');
+      }
+    }
+  }
+}
+
+class _SectionTitleDialog extends StatefulWidget {
+  const _SectionTitleDialog({
+    required this.heading,
+    required this.initialValue,
+  });
+
+  final String heading;
+  final String initialValue;
+
+  @override
+  State<_SectionTitleDialog> createState() => _SectionTitleDialogState();
+}
+
+class _SectionTitleDialogState extends State<_SectionTitleDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialValue);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.heading),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLength: 60,
+        textCapitalization: TextCapitalization.words,
+        decoration: const InputDecoration(labelText: 'Section title'),
+        onSubmitted: (value) {
+          if (value.trim().isNotEmpty) {
+            Navigator.of(context).pop(value.trim());
+          }
+        },
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (_controller.text.trim().isNotEmpty) {
+              Navigator.of(context).pop(_controller.text.trim());
+            }
+          },
+          child: const Text('Save'),
+        ),
+      ],
     );
   }
 }
@@ -1376,57 +1749,100 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
     );
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: TextFormField(
-              key: ValueKey('bullet-field-$id'),
-              controller: controller,
-              minLines: 1,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                hintText: 'Describe the impact',
-              ),
-              onChanged: (value) => widget.onBulletChanged(id, value),
-            ),
-          ),
-          if (BracketPlaceholderFinder.containsPlaceholder(controller.text))
-            IconButton(
-              key: ValueKey('replace-placeholder-$id'),
-              tooltip: 'Replace placeholder from Smart Phrases',
-              onPressed: () async {
-                final replacement = await widget.onReplacePlaceholder(
-                  controller.text,
-                );
-                if (replacement == null || !mounted) {
-                  return;
-                }
-                controller.value = TextEditingValue(
-                  text: replacement,
-                  selection: TextSelection.collapsed(
-                    offset: replacement.length,
+          Row(
+            children: [
+              Expanded(
+                child: TextFormField(
+                  key: ValueKey('bullet-field-$id'),
+                  controller: controller,
+                  minLines: 1,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    hintText: 'Describe the impact',
                   ),
-                );
-                widget.onBulletChanged(id, replacement);
-                setState(() {});
-              },
-              icon: const Icon(
-                Icons.auto_fix_high_outlined,
-                color: AppColors.aiAccent,
-                size: 20,
+                  onChanged: (value) => widget.onBulletChanged(id, value),
+                ),
               ),
-            ),
-          IconButton(
-            tooltip: 'Delete bullet',
-            onPressed: () => widget.onDeleteBullet(id),
-            icon: const Icon(
-              Icons.remove_circle_outline,
-              color: AppColors.aiAccent,
-            ),
+              if (BracketPlaceholderFinder.containsPlaceholder(controller.text))
+                IconButton(
+                  key: ValueKey('replace-placeholder-$id'),
+                  tooltip: 'Replace placeholder from Smart Phrases',
+                  onPressed: () async {
+                    final replacement = await widget.onReplacePlaceholder(
+                      controller.text,
+                    );
+                    if (replacement == null || !mounted) {
+                      return;
+                    }
+                    controller.value = TextEditingValue(
+                      text: replacement,
+                      selection: TextSelection.collapsed(
+                        offset: replacement.length,
+                      ),
+                    );
+                    widget.onBulletChanged(id, replacement);
+                    setState(() {});
+                  },
+                  icon: const Icon(
+                    Icons.auto_fix_high_outlined,
+                    color: AppColors.aiAccent,
+                    size: 20,
+                  ),
+                ),
+              IconButton(
+                tooltip: 'Delete bullet',
+                onPressed: () => widget.onDeleteBullet(id),
+                icon: const Icon(
+                  Icons.remove_circle_outline,
+                  color: AppColors.aiAccent,
+                ),
+              ),
+            ],
           ),
+          if (controller.text.trim().isNotEmpty)
+            Wrap(
+              spacing: 4,
+              children: [
+                TextButton(
+                  key: ValueKey('rewrite-concise-$id'),
+                  onPressed: () => _applyRewrite(
+                    id,
+                    controller,
+                    BulletRewritePreset.concise,
+                  ),
+                  child: const Text('Concise'),
+                ),
+                TextButton(
+                  key: ValueKey('rewrite-impact-$id'),
+                  onPressed: () => _applyRewrite(
+                    id,
+                    controller,
+                    BulletRewritePreset.impactFocused,
+                  ),
+                  child: const Text('Impact-focused'),
+                ),
+              ],
+            ),
         ],
       ),
     );
+  }
+
+  void _applyRewrite(
+    int bulletId,
+    TextEditingController controller,
+    BulletRewritePreset preset,
+  ) {
+    final rewritten = rewriteBullet(controller.text, preset);
+    controller.value = TextEditingValue(
+      text: rewritten,
+      selection: TextSelection.collapsed(offset: rewritten.length),
+    );
+    widget.onBulletChanged(bulletId, rewritten);
+    setState(() {});
   }
 
   Widget _newBulletInput(int entryId) {

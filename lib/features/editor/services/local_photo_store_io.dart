@@ -11,6 +11,16 @@ Future<String> save(XFile photo) async {
     throw const FormatException('Choose a JPG or PNG photo.');
   }
   final bytes = await photo.readAsBytes();
+  return saveBytes(bytes, extension);
+}
+
+Future<String> saveBytes(List<int> bytes, String extension) async {
+  final normalizedExtension = extension.startsWith('.')
+      ? extension.toLowerCase()
+      : '.${extension.toLowerCase()}';
+  if (!const ['.jpg', '.jpeg', '.png'].contains(normalizedExtension)) {
+    throw const FormatException('Choose a JPG or PNG photo.');
+  }
   if (bytes.isEmpty || bytes.length > 10 * 1024 * 1024) {
     throw const FormatException('The photo must be under 10 MB.');
   }
@@ -20,7 +30,7 @@ Future<String> save(XFile photo) async {
   final destination = File(
     path.join(
       photoDirectory.path,
-      'profile_${DateTime.now().microsecondsSinceEpoch}$extension',
+      'profile_${DateTime.now().microsecondsSinceEpoch}$normalizedExtension',
     ),
   );
   await destination.writeAsBytes(bytes, flush: true);

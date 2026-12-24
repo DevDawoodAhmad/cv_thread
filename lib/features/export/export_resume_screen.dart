@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,6 +16,7 @@ import '../smart_phrases/ats_checker_screen.dart';
 import 'services/resume_docx_generator.dart';
 import 'services/resume_pdf_generator.dart';
 import 'services/bracket_placeholder_finder.dart';
+import '../import_export/resume_json_codec.dart';
 
 class ExportResumeScreen extends ConsumerStatefulWidget {
   const ExportResumeScreen({required this.resumeId, super.key});
@@ -255,6 +258,16 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
           ),
         ),
         const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            key: const ValueKey('export_json_backup_action'),
+            onPressed: _isExporting ? null : () => _backupJson(data, filename),
+            icon: const Icon(Icons.backup_outlined),
+            label: const Text('Back up JSON'),
+          ),
+        ),
+        const SizedBox(height: 12),
         Row(
           children: [
             Expanded(
@@ -388,6 +401,27 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
         ),
       );
     }, format: 'Word');
+  }
+
+  Future<void> _backupJson(ResumeEditorData data, String filename) async {
+    await _runExport(() async {
+      final json = await const ResumeJsonCodec().encode(data);
+      final jsonName = '${ResumePdfGenerator.sanitizeFilename(filename)}.json';
+      await SharePlus.instance.share(
+        ShareParams(
+          title: jsonName,
+          files: [
+            XFile.fromData(
+              utf8.encode(json),
+              mimeType: 'application/json',
+              name: jsonName,
+            ),
+          ],
+          fileNameOverrides: [jsonName],
+          downloadFallbackEnabled: true,
+        ),
+      );
+    }, format: 'JSON');
   }
 
   Future<void> _runExport(

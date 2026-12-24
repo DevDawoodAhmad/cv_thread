@@ -3,14 +3,17 @@ import 'package:sqflite/sqflite.dart';
 import '../../domain/models/bullet.dart';
 import '../../domain/models/entry.dart';
 import '../../domain/models/resume.dart';
+import '../../domain/models/resume_editor_data.dart';
 import '../../domain/models/section.dart';
+import '../../domain/repositories/resume_import_repository.dart';
 import '../../domain/repositories/resume_repository.dart';
 import '../daos/bullet_dao.dart';
 import '../daos/entry_dao.dart';
 import '../daos/resume_dao.dart';
 import '../daos/section_dao.dart';
 
-class SqliteResumeRepository implements ResumeRepository {
+class SqliteResumeRepository
+    implements ResumeRepository, ResumeImportRepository {
   SqliteResumeRepository(Database database)
     : _database = database,
       _resumeDao = ResumeDao(database);
@@ -44,6 +47,101 @@ class SqliteResumeRepository implements ResumeRepository {
       final created = await resumeDao.getById(resumeId);
       if (created == null) {
         throw StateError('The newly created resume could not be loaded.');
+      }
+      return created;
+    });
+  }
+
+  @override
+  Future<Resume> createFromImport(ResumeEditorData data) {
+    final title = data.resume.title.trim();
+    if (title.isEmpty) {
+      throw const FormatException('Imported resume title must not be empty.');
+    }
+    if (data.sections.isEmpty) {
+      throw const FormatException('Imported resume must contain sections.');
+    }
+    return _database.transaction((transaction) async {
+      final resumeDao = ResumeDao(transaction);
+      final sectionDao = SectionDao(transaction);
+      final entryDao = EntryDao(transaction);
+      final bulletDao = BulletDao(transaction);
+      final timestamp = DateTime.now().toUtc().toIso8601String();
+      final resumeId = await resumeDao.insert(
+        data.resume.copyWith(
+          id: null,
+          title: title,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        ),
+      );
+      final orderedSections = data.sections.asMap().entries.toList()
+        ..sort((first, second) {
+          final order = first.value.section.sortOrder.compareTo(
+            second.value.section.sortOrder,
+          );
+          return order != 0 ? order : first.key.compareTo(second.key);
+        });
+      for (
+        var sectionIndex = 0;
+        sectionIndex < orderedSections.length;
+        sectionIndex++
+      ) {
+        final importedSection = orderedSections[sectionIndex].value;
+        final sectionId = await sectionDao.insert(
+          Section(
+            resumeId: resumeId,
+            type: importedSection.section.type,
+            title: importedSection.section.title,
+            sortOrder: sectionIndex,
+            isVisible: importedSection.section.isVisible,
+          ),
+        );
+        final orderedEntries = importedSection.entries.asMap().entries.toList()
+          ..sort((first, second) {
+            final order = first.value.entry.sortOrder.compareTo(
+              second.value.entry.sortOrder,
+            );
+            return order != 0 ? order : first.key.compareTo(second.key);
+          });
+        for (
+          var entryIndex = 0;
+          entryIndex < orderedEntries.length;
+          entryIndex++
+        ) {
+          final importedEntry = orderedEntries[entryIndex].value;
+          final entryId = await entryDao.insert(
+            importedEntry.entry.copyWith(
+              id: null,
+              sectionId: sectionId,
+              sortOrder: entryIndex,
+            ),
+          );
+          final orderedBullets = importedEntry.bullets.asMap().entries.toList()
+            ..sort((first, second) {
+              final order = first.value.sortOrder.compareTo(
+                second.value.sortOrder,
+              );
+              return order != 0 ? order : first.key.compareTo(second.key);
+            });
+          for (
+            var bulletIndex = 0;
+            bulletIndex < orderedBullets.length;
+            bulletIndex++
+          ) {
+            await bulletDao.insert(
+              orderedBullets[bulletIndex].value.copyWith(
+                id: null,
+                entryId: entryId,
+                sortOrder: bulletIndex,
+              ),
+            );
+          }
+        }
+      }
+      final created = await resumeDao.getById(resumeId);
+      if (created == null) {
+        throw StateError('The imported resume could not be loaded.');
       }
       return created;
     });

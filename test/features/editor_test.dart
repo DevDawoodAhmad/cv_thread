@@ -81,6 +81,65 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('custom sections can be named and opened in the editor', (
+    tester,
+  ) async {
+    final editorRepository = _MemoryResumeEditorRepository();
+    await _mountEditor(tester, editorRepository);
+
+    await tester.tap(find.byKey(const ValueKey('manage_resume_sections')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('add_custom_section')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Patents');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Patents'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Patents'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add entries to Patents.'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('add-entry-custom')));
+    await tester.pumpAndSettle();
+    final customEntryId = editorRepository.entriesFor('custom').single.id!;
+    expect(find.byKey(ValueKey('entry-$customEntryId-title')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('manage_resume_sections')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('rename-section-6')),
+      120,
+      scrollable: find.descendant(
+        of: find.byKey(const ValueKey('resume_section_order_list')),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.drag(
+      find.byKey(const ValueKey('resume_section_order_list')),
+      const Offset(0, -120),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<IconButton>(find.byKey(const ValueKey('rename-section-6')))
+          .onPressed,
+      isNotNull,
+    );
+    await tester.tap(find.byKey(const ValueKey('rename-section-6')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Patents & Awards');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Patents & Awards'), findsWidgets);
+    final deleteButton = tester.widget<IconButton>(
+      find.byKey(const ValueKey('delete-section-6')),
+    );
+    expect(deleteButton.onPressed, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('stepper saves current experience entries to the repository', (
     tester,
   ) async {
@@ -287,7 +346,8 @@ void main() {
 
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('QA Engineer'));
+    await tester.dragFrom(const Offset(300, 450), const Offset(0, -180));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('QA Engineer'));
     await tester.pumpAndSettle();
     expect(find.text('User Details'), findsOneWidget);
@@ -527,6 +587,34 @@ class _MemoryResumeEditorRepository implements ResumeEditorRepository {
       sortOrder: 0,
     );
     _entries[section.id!] = [entry];
+  }
+
+  @override
+  Future<Section> addSection(int resumeId, String title) async {
+    final section = Section(
+      id: _sections.map((item) => item.id!).reduce((a, b) => a > b ? a : b) + 1,
+      resumeId: resumeId,
+      type: 'custom',
+      title: title,
+      sortOrder: _sections.length,
+      isVisible: true,
+    );
+    _sections.add(section);
+    return section;
+  }
+
+  @override
+  Future<Section> renameSection(int sectionId, String title) async {
+    final index = _sections.indexWhere((section) => section.id == sectionId);
+    final renamed = _sections[index].copyWith(title: title);
+    _sections[index] = renamed;
+    return renamed;
+  }
+
+  @override
+  Future<void> deleteSection(int sectionId) async {
+    _sections.removeWhere((section) => section.id == sectionId);
+    _entries.remove(sectionId);
   }
 
   @override

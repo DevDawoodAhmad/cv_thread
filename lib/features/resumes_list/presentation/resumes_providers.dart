@@ -4,6 +4,7 @@ import '../../../core/theme/cv_typography.dart';
 import '../../../data/local/app_database.dart';
 import '../../../data/repositories/sqlite_resume_repository.dart';
 import '../../../domain/models/resume.dart';
+import '../../../domain/repositories/resume_import_repository.dart';
 import '../../../domain/repositories/resume_repository.dart';
 
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
@@ -11,6 +12,13 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
 });
 
 final resumeRepositoryProvider = FutureProvider<ResumeRepository>((ref) async {
+  final database = await ref.watch(appDatabaseProvider).database;
+  return SqliteResumeRepository(database);
+});
+
+final resumeImportRepositoryProvider = FutureProvider<ResumeImportRepository>((
+  ref,
+) async {
   final database = await ref.watch(appDatabaseProvider).database;
   return SqliteResumeRepository(database);
 });

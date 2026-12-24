@@ -3,12 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/app_config.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../notifications/notification_preferences.dart';
-
-const appStoreListingUrl = String.fromEnvironment('APP_STORE_URL');
-const _privacyPolicyUrl = 'https://sites.google.com/view/skill-studio-privacy';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({this.onOpenCollections, super.key});
@@ -57,6 +55,7 @@ class ProfileScreen extends ConsumerWidget {
               onItemTap: (label) => _onSettingTap(context, ref, label),
               items: [
                 _SettingItem(Icons.help_outline, 'Help'),
+                _SettingItem(Icons.email_outlined, 'Contact support'),
                 _SettingItem(Icons.star_border_rounded, 'Rate the app'),
                 _SettingItem(Icons.privacy_tip_outlined, 'Privacy policy'),
               ],
@@ -107,6 +106,10 @@ class ProfileScreen extends ConsumerWidget {
       _rateTheApp(context);
       return;
     }
+    if (label == 'Contact support') {
+      _contactSupport(context);
+      return;
+    }
     final (title, message) = switch (label) {
       'Personal info' => (
         'Personal info',
@@ -118,11 +121,11 @@ class ProfileScreen extends ConsumerWidget {
       ),
       'Language' => (
         'Language',
-        'Skill Studio currently uses English throughout the app.',
+        '${AppConfig.appName} currently uses English throughout the app.',
       ),
       'Help' => (
         'Help',
-        'Create a CV, choose a template before entering details, add optional role suggestions, then review and export a PDF or Word file.',
+        'Create a CV, choose a template before entering details, add optional role suggestions, then review and export a PDF or Word file. Contact ${AppConfig.supportEmail} for help.',
       ),
       _ => (label, 'This setting is not available.'),
     };
@@ -254,16 +257,16 @@ class ProfileScreen extends ConsumerWidget {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Privacy policy'),
-        content: const SelectableText(
+        content: SelectableText(
           'Your CV remains on this device unless you choose to share an export.\n\n'
-          '$_privacyPolicyUrl',
+          '${AppConfig.privacyPolicyUrl}',
         ),
         actions: [
           TextButton(
             key: const ValueKey('copy_privacy_policy'),
             onPressed: () async {
               await Clipboard.setData(
-                const ClipboardData(text: _privacyPolicyUrl),
+                const ClipboardData(text: AppConfig.privacyPolicyUrl),
               );
               if (!dialogContext.mounted || !context.mounted) {
                 return;
@@ -277,11 +280,11 @@ class ProfileScreen extends ConsumerWidget {
             key: const ValueKey('open_privacy_policy'),
             onPressed: () async {
               final opened = await _launchExternal(
-                Uri.parse(_privacyPolicyUrl),
+                Uri.parse(AppConfig.privacyPolicyUrl),
               );
               if (!opened) {
                 await Clipboard.setData(
-                  const ClipboardData(text: _privacyPolicyUrl),
+                  const ClipboardData(text: AppConfig.privacyPolicyUrl),
                 );
               }
               if (!dialogContext.mounted || !context.mounted) {
@@ -303,11 +306,8 @@ class ProfileScreen extends ConsumerWidget {
   }
 
   Future<void> _rateTheApp(BuildContext context) async {
-    final uri = Uri.tryParse(appStoreListingUrl);
-    if (uri == null ||
-        uri.scheme != 'https' ||
-        uri.host.isEmpty ||
-        appStoreListingUrl.trim().isEmpty) {
+    final uri = AppConfig.playStoreRatingUri;
+    if (uri == null) {
       _showMessage(context, 'The app store listing is not configured yet.');
       return;
     }
@@ -318,6 +318,25 @@ class ProfileScreen extends ConsumerWidget {
     _showMessage(
       context,
       opened ? 'Opening the app store.' : 'Could not open the app store link.',
+    );
+  }
+
+  Future<void> _contactSupport(BuildContext context) async {
+    final uri = Uri(scheme: 'mailto', path: AppConfig.supportEmail);
+    final opened = await _launchExternal(uri);
+    if (!opened) {
+      await Clipboard.setData(
+        const ClipboardData(text: AppConfig.supportEmail),
+      );
+    }
+    if (!context.mounted) {
+      return;
+    }
+    _showMessage(
+      context,
+      opened
+          ? 'Opening email to ${AppConfig.supportEmail}.'
+          : 'Could not open email; the address has been copied.',
     );
   }
 

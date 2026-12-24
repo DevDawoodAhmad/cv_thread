@@ -39,6 +39,69 @@ void main() {
     },
   );
 
+  test(
+    'long CV exports retain later content across PDF pages and DOCX tables',
+    () async {
+      final source = _completeResume();
+      final experience = source.sectionOf('experience')!;
+      final longExperience = ResumeEditorSection(
+        section: experience.section,
+        entries: [
+          for (var index = 0; index < 36; index++)
+            ResumeEditorEntry(
+              entry: Entry(
+                id: 100 + index,
+                sectionId: experience.section.id!,
+                title: 'Systems Engineering Role $index',
+                subtitle: 'Research and Development Group $index',
+                isCurrent: false,
+                startDate: '2021-01',
+                endDate: '2022-01',
+                sortOrder: index,
+              ),
+              bullets: [
+                for (var bulletIndex = 0; bulletIndex < 3; bulletIndex++)
+                  Bullet(
+                    id: 1000 + index * 3 + bulletIndex,
+                    entryId: 100 + index,
+                    content:
+                        'Delivered reliable offline-first tools for complex '
+                        'workflows, improving team throughput by ${index + 1}%.',
+                    sortOrder: bulletIndex,
+                  ),
+              ],
+            ),
+        ],
+      );
+      final longDocument = ResumeEditorData(
+        resume: source.resume,
+        sections: [
+          for (final section in source.sections)
+            if (section.section.type == 'experience')
+              longExperience
+            else
+              section,
+        ],
+      );
+
+      final pdf = await const ResumePdfGenerator().buildPdf(longDocument);
+      final pdfSource = latin1.decode(pdf);
+      expect(
+        RegExp(r'/Type\s*/Page\b').allMatches(pdfSource).length,
+        greaterThan(1),
+      );
+
+      final docx = await const ResumeDocxGenerator().buildDocx(longDocument);
+      final archive = ZipDecoder().decodeBytes(docx);
+      final documentXml = utf8.decode(
+        archive.findFile('word/document.xml')!.content as List<int>,
+      );
+      expect(documentXml, contains('Systems Engineering Role 35'));
+      expect(documentXml, contains('<w:tbl>'));
+      expect(documentXml, contains('SKILLS'));
+    },
+  );
+
   test('builds a valid OpenXML Word archive from the saved resume', () async {
     final bytes = await const ResumeDocxGenerator().buildDocx(
       _completeResume(),
@@ -492,6 +555,17 @@ class _MemoryResumeEditorRepository implements ResumeEditorRepository {
   @override
   Future<void> savePersonalDetails(int resumeId, PersonalDetails details) =>
       throw UnimplementedError();
+
+  @override
+  Future<Section> addSection(int resumeId, String title) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Section> renameSection(int sectionId, String title) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> deleteSection(int sectionId) => throw UnimplementedError();
 
   @override
   Future<void> reorderSections(int resumeId, List<int> sectionIds) =>
