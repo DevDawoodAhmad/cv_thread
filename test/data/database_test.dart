@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:cv_thread/data/daos/app_preferences_dao.dart';
 import 'package:cv_thread/data/daos/bullet_dao.dart';
 import 'package:cv_thread/data/daos/bullet_library_dao.dart';
 import 'package:cv_thread/data/daos/entry_dao.dart';
@@ -132,6 +133,52 @@ void main() {
           isTrue,
         );
       }
+    },
+  );
+
+  test('stores notification preferences locally with safe defaults', () async {
+    final preferences = AppPreferencesDao(database);
+    expect(await preferences.getBool('notifications_enabled'), isFalse);
+    expect(await preferences.getBool('draft_reminders_enabled'), isFalse);
+
+    await preferences.setBool('notifications_enabled', true);
+    await preferences.setBool('draft_reminders_enabled', true);
+
+    expect(await preferences.getBool('notifications_enabled'), isTrue);
+    expect(await preferences.getBool('draft_reminders_enabled'), isTrue);
+  });
+
+  test(
+    'upgrades v2 preferences additively without dropping resume data',
+    () async {
+      final resumeId = await resumeDao.insert(
+        const Resume(
+          title: 'Pre-notifications resume',
+          templateId: 'ats_clean',
+          accentColor: '#0E9488',
+          headingFont: 'Inter',
+          bodyFont: 'Inter',
+          updatedAt: '2026-12-24T00:00:00.000Z',
+          createdAt: '2026-12-24T00:00:00.000Z',
+        ),
+      );
+      await database.execute('DROP TABLE app_preferences');
+      await database.execute('PRAGMA user_version = 2');
+      await appDatabase.close();
+      database = await appDatabase.database;
+
+      expect(
+        (await ResumeDao(database).getById(resumeId))?.title,
+        'Pre-notifications resume',
+      );
+      expect(
+        await AppPreferencesDao(database).getBool('notifications_enabled'),
+        isFalse,
+      );
+      final tables = await database.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'resumes'",
+      );
+      expect(tables, hasLength(1));
     },
   );
 

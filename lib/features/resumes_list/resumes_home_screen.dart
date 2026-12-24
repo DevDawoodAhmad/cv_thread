@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/models/resume.dart';
 import '../editor/user_details_editor_screen.dart';
+import '../templates/widgets/template_gallery_picker.dart';
 import 'presentation/resumes_providers.dart';
 
 class ResumesHomeScreen extends ConsumerStatefulWidget {
@@ -135,7 +136,25 @@ class _ResumesHomeScreenState extends ConsumerState<ResumesHomeScreen> {
     if (title == null || !mounted) {
       return;
     }
-    await ref.read(resumesListProvider.notifier).createResume(title);
+    final templateId = await showTemplateGalleryPicker(context);
+    if (templateId == null || !mounted) {
+      return;
+    }
+    final resume = await ref
+        .read(resumesListProvider.notifier)
+        .createResumeAndReturn(title, templateId: templateId);
+    if (!mounted) {
+      return;
+    }
+    if (resume == null) {
+      final error = ref.read(resumesListProvider).error;
+      _showSnackbar(
+        error == null
+            ? 'Could not create resume.'
+            : 'Could not create resume: $error',
+      );
+      return;
+    }
   }
 
   Future<void> _renameResume(Resume resume) async {

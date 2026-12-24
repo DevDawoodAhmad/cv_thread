@@ -31,10 +31,13 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Product Designer');
     await tester.tap(find.widgetWithText(FilledButton, 'Create'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('template-card-minimal')));
+    await tester.tap(find.byKey(const ValueKey('confirm_template_first')));
+    await tester.pumpAndSettle();
 
     expect(find.text('Product Designer'), findsOneWidget);
-    expect(find.text('editorial'), findsOneWidget);
     final created = (await repository.getAll()).single;
+    expect(created.templateId, 'minimal');
     expect(repository.sectionsFor(created.id!), hasLength(4));
   });
 

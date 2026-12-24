@@ -5,6 +5,7 @@ import 'package:archive/archive.dart';
 import 'package:path/path.dart' as path;
 
 import '../../../domain/models/bullet.dart';
+import '../../../domain/models/personal_details.dart';
 import '../../../domain/models/resume_date_format.dart';
 import '../../../domain/models/resume_editor_data.dart';
 import '../../../features/editor/services/local_photo_store.dart';
@@ -71,7 +72,11 @@ class ResumeDocxGenerator {
       if (personalEntry?.location?.trim().isNotEmpty == true)
         personalEntry!.location!.trim(),
       if (personalItem != null)
-        ..._personalValues(personalItem.bullets, const ['Email:', 'Phone:']),
+        ..._personalValues(personalItem.bullets, [
+          'Email:',
+          'Phone:',
+          for (final label in professionalLinkLabels) '$label:',
+        ]),
     ];
     if (contactDetails.isNotEmpty) {
       paragraphs.add(
@@ -91,7 +96,11 @@ class ResumeDocxGenerator {
 
     for (final section in output.sections) {
       if (section.section.type.toLowerCase() == 'personal' ||
-          section.entries.isEmpty) {
+          section.entries.isEmpty ||
+          (section.section.type.toLowerCase() == 'skills' &&
+              section.entries.every(
+                (item) => item.entry.title.trim().isEmpty,
+              ))) {
         continue;
       }
       paragraphs.add(
@@ -106,13 +115,16 @@ class ResumeDocxGenerator {
       );
       if (section.section.type.toLowerCase() == 'skills') {
         paragraphs.add(
-          _paragraph(
-            section.entries.map((item) => item.entry.title).join('  ·  '),
-            fontSize: 18,
+          _skillsTable(
+            section.entries
+                .map((item) => item.entry.title.trim())
+                .where((title) => title.isNotEmpty)
+                .toList(growable: false),
           ),
         );
         continue;
       }
+
       for (final item in section.entries) {
         final entry = item.entry;
         if (entry.title.trim().isNotEmpty) {
@@ -203,6 +215,31 @@ class ResumeDocxGenerator {
       ),
     );
     return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
+  }
+
+  String _skillsTable(List<String> skills) {
+    final rows = <String>[];
+    for (var index = 0; index < skills.length; index += 2) {
+      rows.add(
+        '<w:tr>'
+        '${_skillCell(skills[index])}'
+        '${_skillCell(index + 1 < skills.length ? skills[index + 1] : '')}'
+        '</w:tr>',
+      );
+    }
+    return '<w:tbl>'
+        '<w:tblPr><w:tblW w:w="0" w:type="auto"/>'
+        '<w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/>'
+        '<w:bottom w:val="nil"/><w:right w:val="nil"/>'
+        '<w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders>'
+        '</w:tblPr><w:tblGrid><w:gridCol w:w="4800"/>'
+        '<w:gridCol w:w="4800"/></w:tblGrid>${rows.join()}</w:tbl>';
+  }
+
+  String _skillCell(String skill) {
+    final content = skill.isEmpty ? '' : '- $skill';
+    return '<w:tc><w:tcPr><w:tcW w:w="4800" w:type="dxa"/></w:tcPr>'
+        '${_paragraph(content, fontSize: 18)}</w:tc>';
   }
 
   String _paragraph(

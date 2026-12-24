@@ -1,15 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../notifications/notification_preferences.dart';
 
-class ProfileScreen extends StatelessWidget {
+const appStoreListingUrl = String.fromEnvironment('APP_STORE_URL');
+const _privacyPolicyUrl = 'https://sites.google.com/view/skill-studio-privacy';
+
+class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({this.onOpenCollections, super.key});
 
   final VoidCallback? onOpenCollections;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
@@ -29,7 +36,7 @@ class ProfileScreen extends StatelessWidget {
             const SizedBox(height: 24),
             _SettingsGroup(
               title: 'Your account',
-              onItemTap: (label) => _onSettingTap(context, label),
+              onItemTap: (label) => _onSettingTap(context, ref, label),
               items: [
                 _SettingItem(Icons.person_outline, 'Personal info'),
                 _SettingItem(Icons.folder_copy_outlined, 'My Collections'),
@@ -38,7 +45,7 @@ class ProfileScreen extends StatelessWidget {
             const SizedBox(height: 20),
             _SettingsGroup(
               title: 'Preferences',
-              onItemTap: (label) => _onSettingTap(context, label),
+              onItemTap: (label) => _onSettingTap(context, ref, label),
               items: [
                 _SettingItem(Icons.language_outlined, 'Language'),
                 _SettingItem(Icons.notifications_none, 'Notifications'),
@@ -47,7 +54,7 @@ class ProfileScreen extends StatelessWidget {
             const SizedBox(height: 20),
             _SettingsGroup(
               title: 'Support',
-              onItemTap: (label) => _onSettingTap(context, label),
+              onItemTap: (label) => _onSettingTap(context, ref, label),
               items: [
                 _SettingItem(Icons.help_outline, 'Help'),
                 _SettingItem(Icons.star_border_rounded, 'Rate the app'),
@@ -83,9 +90,21 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  void _onSettingTap(BuildContext context, String label) {
+  void _onSettingTap(BuildContext context, WidgetRef ref, String label) {
     if (label == 'My Collections' && onOpenCollections != null) {
       onOpenCollections!();
+      return;
+    }
+    if (label == 'Notifications') {
+      _showNotificationSettings(context);
+      return;
+    }
+    if (label == 'Privacy policy') {
+      _showPrivacyPolicy(context);
+      return;
+    }
+    if (label == 'Rate the app') {
+      _rateTheApp(context);
       return;
     }
     final (title, message) = switch (label) {
@@ -101,21 +120,9 @@ class ProfileScreen extends StatelessWidget {
         'Language',
         'Skill Studio currently uses English throughout the app.',
       ),
-      'Notifications' => (
-        'Notifications',
-        'Skill Studio does not send notifications or use background tracking.',
-      ),
       'Help' => (
         'Help',
-        'Create a CV from Home, complete its details, choose a template, then export a PDF or Word file.',
-      ),
-      'Rate the app' => (
-        'Thank you',
-        'Thanks for using Skill Studio. Your feedback helps improve the app.',
-      ),
-      'Privacy policy' => (
-        'Privacy policy',
-        'Your CV information is stored locally on this device. Skill Studio does not require an account, send your resume to a server, or use paid AI services. Exported files are shared only when you choose to share or save them.',
+        'Create a CV, choose a template before entering details, add optional role suggestions, then review and export a PDF or Word file.',
       ),
       _ => (label, 'This setting is not available.'),
     };
@@ -132,6 +139,200 @@ class ProfileScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  void _showNotificationSettings(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Notifications'),
+        content: Consumer(
+          builder: (context, ref, _) {
+            final preferences = ref.watch(notificationPreferencesProvider);
+            return preferences.when(
+              loading: () => const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(
+                  child: CircularProgressIndicator(color: AppColors.primary),
+                ),
+              ),
+              error: (error, stackTrace) => Text(
+                'Could not load notification preferences: $error',
+                style: const TextStyle(color: AppColors.secondaryText),
+              ),
+              data: (settings) => Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SwitchListTile(
+                    key: const ValueKey('notifications_preference'),
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Allow local notifications'),
+                    subtitle: const Text(
+                      'Only local export updates and reminders. No push service.',
+                    ),
+                    value: settings.enabled,
+                    onChanged: (value) =>
+                        _setNotifications(context, ref, value),
+                  ),
+                  SwitchListTile(
+                    key: const ValueKey('draft_reminders_preference'),
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Daily draft reminder'),
+                    subtitle: const Text('Optional and stored on this device.'),
+                    value: settings.draftRemindersEnabled,
+                    onChanged: settings.enabled
+                        ? (value) => _setDraftReminder(context, ref, value)
+                        : null,
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Done'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _setNotifications(
+    BuildContext context,
+    WidgetRef ref,
+    bool enabled,
+  ) async {
+    try {
+      final gateway = ref.read(localNotificationGatewayProvider);
+      final permissionGranted = !enabled || await gateway.requestPermission();
+      if (!context.mounted) {
+        return;
+      }
+      if (!permissionGranted) {
+        _showMessage(context, 'Notification permission was not granted.');
+        return;
+      }
+      if (!enabled) {
+        await gateway.cancelDraftReminder();
+      }
+      await ref
+          .read(notificationPreferencesProvider.notifier)
+          .setEnabled(enabled);
+    } catch (error) {
+      if (context.mounted) {
+        _showMessage(context, 'Could not update notifications: $error');
+      }
+    }
+  }
+
+  Future<void> _setDraftReminder(
+    BuildContext context,
+    WidgetRef ref,
+    bool enabled,
+  ) async {
+    try {
+      final gateway = ref.read(localNotificationGatewayProvider);
+      if (enabled) {
+        await gateway.scheduleDraftReminder();
+      } else {
+        await gateway.cancelDraftReminder();
+      }
+      await ref
+          .read(notificationPreferencesProvider.notifier)
+          .setDraftRemindersEnabled(enabled);
+    } catch (error) {
+      if (context.mounted) {
+        _showMessage(context, 'Could not update the draft reminder: $error');
+      }
+    }
+  }
+
+  void _showPrivacyPolicy(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Privacy policy'),
+        content: const SelectableText(
+          'Your CV remains on this device unless you choose to share an export.\n\n'
+          '$_privacyPolicyUrl',
+        ),
+        actions: [
+          TextButton(
+            key: const ValueKey('copy_privacy_policy'),
+            onPressed: () async {
+              await Clipboard.setData(
+                const ClipboardData(text: _privacyPolicyUrl),
+              );
+              if (!dialogContext.mounted || !context.mounted) {
+                return;
+              }
+              Navigator.of(dialogContext).pop();
+              _showMessage(context, 'Privacy policy link copied.');
+            },
+            child: const Text('Copy link'),
+          ),
+          TextButton(
+            key: const ValueKey('open_privacy_policy'),
+            onPressed: () async {
+              final opened = await _launchExternal(
+                Uri.parse(_privacyPolicyUrl),
+              );
+              if (!opened) {
+                await Clipboard.setData(
+                  const ClipboardData(text: _privacyPolicyUrl),
+                );
+              }
+              if (!dialogContext.mounted || !context.mounted) {
+                return;
+              }
+              Navigator.of(dialogContext).pop();
+              _showMessage(
+                context,
+                opened
+                    ? 'Opening privacy policy.'
+                    : 'Could not open the link; it has been copied.',
+              );
+            },
+            child: const Text('Open policy'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _rateTheApp(BuildContext context) async {
+    final uri = Uri.tryParse(appStoreListingUrl);
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        uri.host.isEmpty ||
+        appStoreListingUrl.trim().isEmpty) {
+      _showMessage(context, 'The app store listing is not configured yet.');
+      return;
+    }
+    final opened = await _launchExternal(uri);
+    if (!context.mounted) {
+      return;
+    }
+    _showMessage(
+      context,
+      opened ? 'Opening the app store.' : 'Could not open the app store link.',
+    );
+  }
+
+  Future<bool> _launchExternal(Uri uri) async {
+    try {
+      return await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void _showMessage(BuildContext context, String message) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 }
 

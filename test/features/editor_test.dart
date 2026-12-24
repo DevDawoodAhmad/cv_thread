@@ -65,6 +65,22 @@ void main() {
     sqflite.databaseFactory = ffi.databaseFactoryFfi;
   });
 
+  testWidgets('editor keeps a bottom template strip for quick switching', (
+    tester,
+  ) async {
+    final editorRepository = _MemoryResumeEditorRepository();
+    await _mountEditor(tester, editorRepository);
+
+    expect(find.byKey(const ValueKey('bottom_template_strip')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('template-strip-minimal')));
+    await tester.pumpAndSettle();
+
+    expect(editorRepository.resume.templateId, 'minimal');
+    expect(find.text('1-Col · ATS / No-Photo'), findsWidgets);
+    expect(find.text('Quiet type, generous space'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('stepper saves current experience entries to the repository', (
     tester,
   ) async {
@@ -178,6 +194,54 @@ void main() {
     },
   );
 
+  testWidgets('a local phrase can replace an inline bracket placeholder', (
+    tester,
+  ) async {
+    final editorRepository = _MemoryResumeEditorRepository();
+    final experience = await editorRepository.addEntry(
+      Entry(
+        sectionId: 3,
+        title: 'Mobile Developer',
+        sortOrder: 0,
+        isCurrent: false,
+      ),
+    );
+    final bullet = await editorRepository.addBullet(
+      Bullet(
+        entryId: experience.id!,
+        content: 'Improved performance by [X%].',
+        sortOrder: 0,
+      ),
+    );
+    await _mountEditor(tester, editorRepository);
+
+    await tester.tap(find.byKey(const ValueKey('editor-step-experience')));
+    await tester.pumpAndSettle();
+    final replaceButton = find.byKey(
+      ValueKey('replace-placeholder-${bullet.id}'),
+    );
+    await tester.ensureVisible(replaceButton);
+    await tester.tap(replaceButton);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.text('Automated tests for essential service workflows.'),
+    );
+    await tester.pumpAndSettle();
+
+    final bulletField = find.byKey(ValueKey('bullet-field-${bullet.id}'));
+    expect(
+      tester.widget<TextFormField>(bulletField).controller!.text,
+      'Improved performance by Automated tests for essential service workflows.',
+    );
+    await tester.tap(find.text('Save and continue'));
+    await tester.pumpAndSettle();
+    expect(
+      editorRepository.bulletsFor(experience.id!).single.content,
+      'Improved performance by Automated tests for essential service workflows.',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Create tab and Home open the full user details editor', (
     tester,
   ) async {
@@ -208,6 +272,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('create_title_field')),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.enterText(
       find.byKey(const ValueKey('create_title_field')),
       'QA Engineer',

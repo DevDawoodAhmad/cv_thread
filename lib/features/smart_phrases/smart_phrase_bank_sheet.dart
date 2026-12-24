@@ -32,11 +32,11 @@ class SmartPhraseBankSheet extends ConsumerStatefulWidget {
 
   final Future<void> Function(BulletLibraryItem phrase) onPhraseSelected;
 
-  static Future<void> show(
+  static Future<BulletLibraryItem?> show(
     BuildContext context, {
     required Future<void> Function(BulletLibraryItem phrase) onPhraseSelected,
   }) {
-    return showModalBottomSheet<void>(
+    return showModalBottomSheet<BulletLibraryItem>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -217,7 +217,7 @@ class _SmartPhraseBankSheetState extends ConsumerState<SmartPhraseBankSheet> {
     try {
       await widget.onPhraseSelected(phrase);
       if (mounted) {
-        Navigator.of(context).pop();
+        Navigator.of(context).pop(phrase);
       }
     } catch (error) {
       if (mounted) {

@@ -205,6 +205,15 @@ class SqliteResumeEditorRepository implements ResumeEditorRepository {
         'Summary:',
         details.summary,
       );
+      for (final label in professionalLinkLabels) {
+        await _savePersonalBullet(
+          bulletDao,
+          existingBullets,
+          entryId,
+          '$label:',
+          details.professionalLinks[label] ?? '',
+        );
+      }
     });
   }
 

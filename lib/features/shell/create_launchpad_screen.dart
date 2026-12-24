@@ -5,6 +5,8 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/models/resume.dart';
 import '../resumes_list/presentation/resumes_providers.dart';
+import '../templates/template_catalog.dart';
+import '../templates/widgets/template_catalog_card.dart';
 
 class CreateLaunchpadScreen extends ConsumerStatefulWidget {
   const CreateLaunchpadScreen({required this.onResumeCreated, super.key});
@@ -18,6 +20,7 @@ class CreateLaunchpadScreen extends ConsumerStatefulWidget {
 
 class _CreateLaunchpadScreenState extends ConsumerState<CreateLaunchpadScreen> {
   final TextEditingController _titleController = TextEditingController();
+  String _selectedTemplateId = 'modern';
 
   @override
   void dispose() {
@@ -51,6 +54,37 @@ class _CreateLaunchpadScreenState extends ConsumerState<CreateLaunchpadScreen> {
               ).textTheme.bodyMedium?.copyWith(color: AppColors.secondaryText),
             ),
             const SizedBox(height: 32),
+            Text(
+              'Choose a template first',
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                color: AppColors.primaryText,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 10),
+            GridView.builder(
+              key: const ValueKey('create_template_gallery'),
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                childAspectRatio: 0.78,
+              ),
+              itemCount: cvTemplateOptions.length,
+              itemBuilder: (context, index) {
+                final template = cvTemplateOptions[index];
+                return TemplateCatalogCard(
+                  template: template,
+                  accentColor: AppColors.primary,
+                  selected: template.id == _selectedTemplateId,
+                  onTap: () =>
+                      setState(() => _selectedTemplateId = template.id),
+                );
+              },
+            ),
+            const SizedBox(height: 24),
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
@@ -88,6 +122,7 @@ class _CreateLaunchpadScreenState extends ConsumerState<CreateLaunchpadScreen> {
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton.icon(
+                      key: const ValueKey('create_resume_button'),
                       onPressed: _createResume,
                       icon: const Icon(Icons.arrow_forward_rounded),
                       label: const Text('Create and open Editor'),
@@ -126,7 +161,7 @@ class _CreateLaunchpadScreenState extends ConsumerState<CreateLaunchpadScreen> {
 
     final resume = await ref
         .read(resumesListProvider.notifier)
-        .createResumeAndReturn(title);
+        .createResumeAndReturn(title, templateId: _selectedTemplateId);
     if (!mounted) {
       return;
     }

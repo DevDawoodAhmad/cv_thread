@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/cv_typography.dart';
 import '../../../domain/models/bullet.dart';
+import '../../../domain/models/personal_details.dart';
 import '../../../domain/models/resume_editor_data.dart';
 import '../../../domain/models/resume_date_format.dart';
 import '../../../features/templates/template_catalog.dart';
@@ -269,6 +270,9 @@ class _PersonalHeader extends StatelessWidget {
       if (entry?.entry.location?.isNotEmpty == true) entry!.entry.location!,
       if (entry != null) _personalValue(entry!.bullets, 'Email:'),
       if (entry != null) _personalValue(entry!.bullets, 'Phone:'),
+      if (entry != null)
+        for (final label in professionalLinkLabels)
+          _personalValue(entry!.bullets, '$label:'),
     ].where((value) => value.isNotEmpty).toList(growable: false);
 
     return Column(

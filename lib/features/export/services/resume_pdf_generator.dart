@@ -5,6 +5,7 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../../../domain/models/bullet.dart';
 import '../../../domain/models/entry.dart';
+import '../../../domain/models/personal_details.dart';
 import '../../../domain/models/resume_date_format.dart';
 import '../../../domain/models/resume_editor_data.dart';
 import '../../../features/editor/services/local_photo_store.dart';
@@ -125,7 +126,11 @@ class ResumePdfGenerator {
     for (final section in document.sections) {
       if (!section.section.isVisible ||
           section.section.type.toLowerCase() == 'personal' ||
-          section.entries.isEmpty) {
+          section.entries.isEmpty ||
+          (section.section.type.toLowerCase() == 'skills' &&
+              section.entries.every(
+                (item) => item.entry.title.trim().isEmpty,
+              ))) {
         continue;
       }
       content.add(
@@ -140,15 +145,17 @@ class ResumePdfGenerator {
       );
       if (section.section.type.toLowerCase() == 'skills') {
         content.add(
-          pw.Text(
-            _safePdfText(
-              section.entries.map((item) => item.entry.title).join('  ·  '),
-            ),
-            style: pw.TextStyle(font: bodyFont, fontSize: 9),
+          _buildSkillsTable(
+            section.entries
+                .map((item) => item.entry.title.trim())
+                .where((title) => title.isNotEmpty)
+                .toList(growable: false),
+            bodyFont,
           ),
         );
         continue;
       }
+
       for (final item in section.entries) {
         content.addAll(
           _buildEntry(
@@ -168,6 +175,32 @@ class ResumePdfGenerator {
     return content;
   }
 
+  pw.Widget _buildSkillsTable(List<String> skills, pw.Font bodyFont) {
+    final rows = <pw.TableRow>[];
+    for (var index = 0; index < skills.length; index += 2) {
+      rows.add(
+        pw.TableRow(
+          children: [
+            for (var column = 0; column < 2; column++)
+              pw.Padding(
+                padding: const pw.EdgeInsets.only(right: 10, bottom: 3),
+                child: pw.Text(
+                  index + column < skills.length
+                      ? '- ${_safePdfText(skills[index + column])}'
+                      : '',
+                  style: pw.TextStyle(font: bodyFont, fontSize: 8),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+    return pw.Table(
+      columnWidths: const {0: pw.FlexColumnWidth(1), 1: pw.FlexColumnWidth(1)},
+      children: rows,
+    );
+  }
+
   pw.Widget _buildHeader(
     ResumeEditorData document,
     ResumeEditorEntry? personalEntry, {
@@ -182,7 +215,11 @@ class ResumePdfGenerator {
     final contactDetails = <String>[
       if (location.isNotEmpty) location,
       if (personalEntry != null)
-        ..._personalValues(personalEntry.bullets, const ['Email:', 'Phone:']),
+        ..._personalValues(personalEntry.bullets, [
+          'Email:',
+          'Phone:',
+          for (final label in professionalLinkLabels) '$label:',
+        ]),
     ];
     final summary = personalEntry == null
         ? null

@@ -1,3 +1,11 @@
+const professionalLinkLabels = [
+  'GitHub',
+  'LinkedIn',
+  'Portfolio',
+  'Lab / CAD Portfolio',
+  'Design Portfolio',
+];
+
 class PersonalDetails {
   const PersonalDetails({
     required this.fullName,
@@ -8,6 +16,7 @@ class PersonalDetails {
     required this.summary,
     this.photoPath,
     this.includePhoto = false,
+    this.professionalLinks = const {},
   });
 
   final String fullName;
@@ -18,4 +27,5 @@ class PersonalDetails {
   final String summary;
   final String? photoPath;
   final bool includePhoto;
+  final Map<String, String> professionalLinks;
 }

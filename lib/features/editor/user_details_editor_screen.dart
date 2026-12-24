@@ -10,18 +10,26 @@ import '../../domain/models/personal_details.dart';
 import '../../domain/models/resume_editor_data.dart';
 import '../../domain/models/resume_date_format.dart';
 import '../../widgets/local_profile_photo.dart';
+import 'data/role_recommendations.dart';
 import 'services/local_photo_store.dart';
 import '../templates/template_catalog.dart';
 import '../smart_phrases/smart_phrase_bank_sheet.dart';
+import '../export/services/bracket_placeholder_finder.dart';
 import '../templates/template_selection_screen.dart';
 import 'presentation/editor_providers.dart';
+import '../templates/widgets/template_selector_strip.dart';
 
 const _stepNames = ['Personal', 'Education', 'Experience', 'Skills', 'Extras'];
 
 class UserDetailsEditorScreen extends ConsumerStatefulWidget {
-  const UserDetailsEditorScreen({required this.resumeId, super.key});
+  const UserDetailsEditorScreen({
+    required this.resumeId,
+    this.initialStep = 0,
+    super.key,
+  });
 
   final int resumeId;
+  final int initialStep;
 
   @override
   ConsumerState<UserDetailsEditorScreen> createState() =>
@@ -37,14 +45,30 @@ class _UserDetailsEditorScreenState
   final _locationController = TextEditingController();
   final _summaryController = TextEditingController();
   final _skillController = TextEditingController();
+  final Map<String, TextEditingController> _linkControllers = {
+    for (final label in professionalLinkLabels) label: TextEditingController(),
+  };
+  final Set<String> _visibleLinkLabels = {};
   final Map<int, _EntryDraft> _entryDrafts = {};
   final Map<int, String> _bulletDrafts = {};
-  int _currentStep = 0;
+  late int _currentStep;
   bool _personalHydrated = false;
   bool _isSaving = false;
   String? _photoPath;
   bool _includePhoto = false;
   bool _isChoosingPhoto = false;
+  bool _linksExpanded = false;
+  bool _recommendationsDismissed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentStep = widget.initialStep < 0
+        ? 0
+        : widget.initialStep >= _stepNames.length
+        ? _stepNames.length - 1
+        : widget.initialStep;
+  }
 
   @override
   void dispose() {
@@ -55,6 +79,9 @@ class _UserDetailsEditorScreenState
     _locationController.dispose();
     _summaryController.dispose();
     _skillController.dispose();
+    for (final controller in _linkControllers.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
@@ -103,10 +130,22 @@ class _UserDetailsEditorScreenState
       ),
       bottomNavigationBar: data == null
           ? null
-          : _EditorBottomBar(
-              isSaving: _isSaving,
-              onBack: _goBack,
-              onContinue: () => _saveAndContinue(data),
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TemplateSelectorStrip(
+                  selectedTemplateId: data.resume.templateId,
+                  accentColor: _templateAccentColor(data.resume.accentColor),
+                  onSelected: _isSaving
+                      ? (_) {}
+                      : (templateId) => _updateTemplate(templateId),
+                ),
+                _EditorBottomBar(
+                  isSaving: _isSaving,
+                  onBack: _goBack,
+                  onContinue: () => _saveAndContinue(data),
+                ),
+              ],
             ),
     );
   }
@@ -170,6 +209,7 @@ class _UserDetailsEditorScreenState
           'Headline / Role',
           _headlineController,
           key: 'personal_headline',
+          onChanged: (_) => setState(() {}),
         ),
         _inputField(
           'Email',
@@ -190,6 +230,29 @@ class _UserDetailsEditorScreenState
           key: 'personal_summary',
           maxLines: 4,
         ),
+        if (_linksExpanded) ...[
+          const SizedBox(height: 8),
+          Text(
+            'Professional links (optional)',
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              color: AppColors.primaryText,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          for (final label in professionalLinkLabels)
+            if (_visibleLinkLabels.contains(label))
+              _inputField(
+                label,
+                _linkControllers[label]!,
+                key:
+                    'personal_link_${label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_')}',
+                keyboardType: TextInputType.url,
+              ),
+        ],
+        if (!_recommendationsDismissed &&
+            (_headlineController.text.trim().isNotEmpty ||
+                (data.sectionOf('skills')?.entries.isNotEmpty ?? false)))
+          _roleRecommendationsCard(data),
         const SizedBox(height: 4),
         Row(
           children: [
@@ -334,6 +397,8 @@ class _UserDetailsEditorScreenState
             onDeleteBullet: _deleteBullet,
             onDelete: () => _deleteEntry(item.entry),
             onSmartPhrases: () => _openSmartPhrases(item.entry.id!),
+            onReplacePlaceholder: (content) =>
+                _replaceInlinePlaceholder(content),
           ),
         const SizedBox(height: 12),
         SizedBox(
@@ -424,12 +489,155 @@ class _UserDetailsEditorScreenState
     );
   }
 
+  Widget _roleRecommendationsCard(ResumeEditorData data) {
+    final recommendation = recommendRoleAndSkills(
+      targetRole: _headlineController.text,
+      selectedSkills: [
+        for (final item in data.sectionOf('skills')?.entries ?? const [])
+          item.entry.title,
+        _skillController.text,
+      ],
+    );
+    return Container(
+      key: const ValueKey('role_recommendations'),
+      margin: const EdgeInsets.only(top: 18, bottom: 14),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.lightbulb_outline, color: AppColors.aiAccent),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Optional ideas · ${recommendation.category}',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: AppColors.primaryText,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              IconButton(
+                key: const ValueKey('dismiss_role_recommendations'),
+                tooltip: 'Dismiss suggestions',
+                onPressed: () =>
+                    setState(() => _recommendationsDismissed = true),
+                icon: const Icon(Icons.close, size: 18),
+              ),
+            ],
+          ),
+          const Text(
+            'Links to consider',
+            style: TextStyle(color: AppColors.secondaryText),
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 6,
+            children: [
+              for (final label in recommendation.linkLabels)
+                Chip(
+                  label: Text(label),
+                  visualDensity: VisualDensity.compact,
+                  backgroundColor: AppColors.raisedSurface,
+                  labelStyle: const TextStyle(
+                    color: AppColors.primaryText,
+                    fontSize: 11,
+                  ),
+                  side: BorderSide.none,
+                ),
+            ],
+          ),
+          TextButton.icon(
+            key: const ValueKey('apply_recommended_links'),
+            onPressed: () => setState(() {
+              _linksExpanded = true;
+              _visibleLinkLabels.addAll(recommendation.linkLabels);
+            }),
+            icon: const Icon(Icons.add_link, size: 18),
+            label: const Text('Add these optional link fields'),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Smart Phrase priorities: '
+            '${recommendation.phrasePriorities.join(' · ')}',
+            style: const TextStyle(color: AppColors.secondaryText, height: 1.4),
+          ),
+          TextButton.icon(
+            key: const ValueKey('apply_recommended_phrase'),
+            onPressed: () => _applyRecommendedPhrase(data, recommendation),
+            icon: const Icon(Icons.add_comment_outlined, size: 18),
+            label: const Text('Insert a local starter phrase'),
+          ),
+          Text(
+            'Section nudge: ${recommendation.sectionNudges.first}',
+            style: const TextStyle(color: AppColors.secondaryText, height: 1.4),
+          ),
+          TextButton.icon(
+            key: const ValueKey('open_recommended_section'),
+            onPressed: () => _jumpToStep(recommendation.nudgeStep),
+            icon: const Icon(Icons.arrow_forward, size: 18),
+            label: Text('Open ${_stepNames[recommendation.nudgeStep]}'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _applyRecommendedPhrase(
+    ResumeEditorData data,
+    RoleRecommendation recommendation,
+  ) async {
+    try {
+      final library = await ref.read(bulletLibraryRepositoryProvider.future);
+      final prioritized = await library.search(
+        roleCategory: recommendation.phraseLibraryCategory,
+        query: recommendation.phrasePriorities.first,
+      );
+      final options = prioritized.isEmpty
+          ? await library.getByRoleCategory(
+              recommendation.phraseLibraryCategory,
+            )
+          : prioritized;
+      if (options.isEmpty) {
+        throw StateError(
+          'No local phrases are available for ${recommendation.category}.',
+        );
+      }
+      final experience = data.sectionOf('experience');
+      final sectionId = experience?.section.id;
+      if (sectionId == null) {
+        throw StateError('The Experience section could not be found.');
+      }
+      final target = experience!.entries.isEmpty
+          ? await ref
+                .read(resumeEditorProvider(widget.resumeId).notifier)
+                .addEntry(sectionId: sectionId, title: '')
+          : experience.entries.first.entry;
+      final entryId = target.id;
+      if (entryId == null) {
+        throw StateError('The selected Experience entry has no id.');
+      }
+      await ref
+          .read(resumeEditorProvider(widget.resumeId).notifier)
+          .addBullet(entryId, options.first.content);
+      await _jumpToStep(2);
+    } catch (error) {
+      _showError('Could not insert a recommended phrase: $error');
+    }
+  }
+
   Widget _inputField(
     String label,
     TextEditingController controller, {
     required String key,
     TextInputType? keyboardType,
     int maxLines = 1,
+    ValueChanged<String>? onChanged,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
@@ -441,6 +649,7 @@ class _UserDetailsEditorScreenState
             ? TextCapitalization.none
             : TextCapitalization.words,
         maxLines: maxLines,
+        onChanged: onChanged,
         decoration: InputDecoration(labelText: label),
       ),
     );
@@ -461,6 +670,14 @@ class _UserDetailsEditorScreenState
       _emailController.text = _personalBulletValue(entry.bullets, 'Email:');
       _phoneController.text = _personalBulletValue(entry.bullets, 'Phone:');
       _summaryController.text = _personalBulletValue(entry.bullets, 'Summary:');
+      for (final label in professionalLinkLabels) {
+        final value = _personalBulletValue(entry.bullets, '$label:');
+        _linkControllers[label]!.text = value;
+        if (value.isNotEmpty) {
+          _visibleLinkLabels.add(label);
+        }
+      }
+      _linksExpanded = _visibleLinkLabels.isNotEmpty;
       _photoPath = entry.entry.photoPath;
       _includePhoto = entry.entry.includePhoto;
     }
@@ -551,7 +768,26 @@ class _UserDetailsEditorScreenState
             .read(resumeEditorProvider(widget.resumeId).notifier)
             .addBullet(entryId, phrase.content);
       },
+    ).then((_) {});
+  }
+
+  Future<String?> _replaceInlinePlaceholder(String currentContent) async {
+    final phrase = await SmartPhraseBankSheet.show(
+      context,
+      onPhraseSelected: (_) async {},
     );
+    if (phrase == null) {
+      return null;
+    }
+    final replaced = BracketPlaceholderFinder.replaceFirst(
+      currentContent,
+      phrase.content,
+    );
+    if (replaced == null) {
+      _showError('That bullet no longer contains a placeholder.');
+      return null;
+    }
+    return replaced;
   }
 
   Future<void> _jumpToStep(int targetStep) async {
@@ -574,6 +810,16 @@ class _UserDetailsEditorScreenState
       if (mounted) {
         setState(() => _isSaving = false);
       }
+    }
+  }
+
+  Future<void> _updateTemplate(String templateId) async {
+    try {
+      await ref
+          .read(resumeEditorProvider(widget.resumeId).notifier)
+          .updateResumeStyle(templateId: templateId);
+    } catch (error) {
+      _showError('Could not change template: $error');
     }
   }
 
@@ -619,6 +865,10 @@ class _UserDetailsEditorScreenState
           summary: _summaryController.text,
           photoPath: _photoPath,
           includePhoto: _includePhoto,
+          professionalLinks: {
+            for (final label in professionalLinkLabels)
+              label: _linkControllers[label]!.text.trim(),
+          },
         ),
       );
       return;
@@ -831,6 +1081,7 @@ class _EntryEditorCard extends StatefulWidget {
     required this.onDeleteBullet,
     required this.onDelete,
     required this.onSmartPhrases,
+    required this.onReplacePlaceholder,
     super.key,
   });
 
@@ -849,6 +1100,7 @@ class _EntryEditorCard extends StatefulWidget {
   final Future<void> Function(int bulletId) onDeleteBullet;
   final VoidCallback onDelete;
   final VoidCallback onSmartPhrases;
+  final Future<String?> Function(String content) onReplacePlaceholder;
 
   @override
   State<_EntryEditorCard> createState() => _EntryEditorCardState();
@@ -861,6 +1113,7 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
   late final TextEditingController _startDateController;
   late final TextEditingController _endDateController;
   final TextEditingController _newBulletController = TextEditingController();
+  final Map<int, TextEditingController> _bulletControllers = {};
   bool _isCurrent = false;
 
   @override
@@ -898,6 +1151,9 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
     _startDateController.dispose();
     _endDateController.dispose();
     _newBulletController.dispose();
+    for (final controller in _bulletControllers.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
@@ -1112,6 +1368,12 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
     if (id == null) {
       return const SizedBox.shrink();
     }
+    final controller = _bulletControllers.putIfAbsent(
+      id,
+      () => TextEditingController(
+        text: widget.initialBulletDrafts[id] ?? bullet.content,
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
@@ -1119,7 +1381,7 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
           Expanded(
             child: TextFormField(
               key: ValueKey('bullet-field-$id'),
-              initialValue: widget.initialBulletDrafts[id] ?? bullet.content,
+              controller: controller,
               minLines: 1,
               maxLines: 3,
               decoration: const InputDecoration(
@@ -1128,6 +1390,32 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
               onChanged: (value) => widget.onBulletChanged(id, value),
             ),
           ),
+          if (BracketPlaceholderFinder.containsPlaceholder(controller.text))
+            IconButton(
+              key: ValueKey('replace-placeholder-$id'),
+              tooltip: 'Replace placeholder from Smart Phrases',
+              onPressed: () async {
+                final replacement = await widget.onReplacePlaceholder(
+                  controller.text,
+                );
+                if (replacement == null || !mounted) {
+                  return;
+                }
+                controller.value = TextEditingValue(
+                  text: replacement,
+                  selection: TextSelection.collapsed(
+                    offset: replacement.length,
+                  ),
+                );
+                widget.onBulletChanged(id, replacement);
+                setState(() {});
+              },
+              icon: const Icon(
+                Icons.auto_fix_high_outlined,
+                color: AppColors.aiAccent,
+                size: 20,
+              ),
+            ),
           IconButton(
             tooltip: 'Delete bullet',
             onPressed: () => widget.onDeleteBullet(id),
@@ -1257,6 +1545,14 @@ const _monthNames = [
 ];
 
 String _formatEntryDate(String? value) => ResumeDateFormat.format(value) ?? '';
+
+Color _templateAccentColor(String value) {
+  final hex = value.startsWith('#') ? value.substring(1) : value;
+  if (!RegExp(r'^[0-9A-Fa-f]{6}$').hasMatch(hex)) {
+    return AppColors.primary;
+  }
+  return Color(int.parse('FF$hex', radix: 16));
+}
 
 class _EntryDraft {
   const _EntryDraft({

@@ -24,6 +24,12 @@ void main() {
     expect(find.text('Good evening'), findsOneWidget);
     await tester.tap(_navigationDestination('Create'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('create_title_field')),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('create_title_field')), findsOneWidget);
 
     await tester.enterText(
