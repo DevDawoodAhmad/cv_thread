@@ -44,10 +44,10 @@ class TemplateMiniature extends StatelessWidget {
   Widget _buildArtwork() {
     final layoutId = cvTemplateLayoutId(templateId);
     if (layoutId == 'executive') {
-      return _buildExecutive();
+      return _buildSidebar(const Color(0xFFF0F4F3), accentColor);
     }
     if (layoutId == 'split_sidebar') {
-      return _buildSplitSidebar();
+      return _buildSidebar(accentColor, Colors.white.withValues(alpha: 0.9));
     }
     if (layoutId == 'timeline') {
       return _buildTimeline();
@@ -58,6 +58,10 @@ class TemplateMiniature extends StatelessWidget {
     if (layoutId == 'photo_header') {
       return _buildPhotoHeader();
     }
+    if (layoutId == 'creator_profile') {
+      return _buildCreatorProfile();
+    }
+
     final isModern = layoutId == 'modern';
     final isClassic = layoutId == 'classic';
 
@@ -93,7 +97,7 @@ class TemplateMiniature extends StatelessWidget {
               ),
               if (isClassic) ...[
                 const SizedBox(height: 7),
-                Container(height: 1, width: 82, color: const Color(0xFFB8BEBD)),
+                Container(height: 1.5, width: 82, color: accentColor),
               ],
             ],
           ),
@@ -101,68 +105,11 @@ class TemplateMiniature extends StatelessWidget {
         Expanded(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: isModern
-                ? Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 28,
-                        height: double.infinity,
-                        color: const Color(0xFFF0F4F3),
-                        padding: const EdgeInsets.only(top: 5),
-                        child: _lineStack(accentColor, count: 5, width: 17),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _lineStack(
-                          const Color(0xFF777F7D),
-                          count: 9,
-                          width: 54,
-                        ),
-                      ),
-                    ],
-                  )
-                : _lineStack(
-                    const Color(0xFF777F7D),
-                    count: isClassic ? 11 : 13,
-                    width: 78,
-                    sectionColor: accentColor,
-                  ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSplitSidebar() {
-    return Row(
-      children: [
-        Container(
-          width: 31,
-          height: double.infinity,
-          color: const Color(0xFFEAF0EF),
-          padding: const EdgeInsets.fromLTRB(5, 14, 4, 8),
-          child: _lineStack(accentColor, count: 8, width: 21),
-        ),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 14, 8, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(width: 50, height: 5, color: const Color(0xFF2D3433)),
-                const SizedBox(height: 5),
-                Container(width: 36, height: 3, color: accentColor),
-                const SizedBox(height: 10),
-                Expanded(
-                  child: _lineStack(
-                    const Color(0xFF777F7D),
-                    count: 10,
-                    width: 47,
-                    sectionColor: accentColor,
-                  ),
-                ),
-              ],
+            child: _lineStack(
+              const Color(0xFF777F7D),
+              count: isClassic ? 11 : 12,
+              width: 82,
+              sectionColor: accentColor,
             ),
           ),
         ),
@@ -170,20 +117,135 @@ class TemplateMiniature extends StatelessWidget {
     );
   }
 
-  Widget _buildTimeline() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(13, 14, 12, 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(width: 2, height: double.infinity, color: accentColor),
-          const SizedBox(width: 8),
-          Expanded(
+  Widget _buildSidebar(Color sidebarBg, Color sidebarLineColor) {
+    return Row(
+      children: [
+        Container(
+          width: 38,
+          height: double.infinity,
+          color: sidebarBg,
+          padding: const EdgeInsets.fromLTRB(6, 12, 5, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 18,
+                height: 18,
+                decoration: BoxDecoration(
+                  color: sidebarLineColor.withValues(alpha: 0.7),
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: _lineStack(sidebarLineColor, count: 9, width: 25),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 14, 8, 8),
             child: _lineStack(
               const Color(0xFF777F7D),
               count: 13,
-              width: 68,
+              width: 54,
               sectionColor: accentColor,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCreatorProfile() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+      child: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+            decoration: BoxDecoration(
+              color: accentColor.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: accentColor.withValues(alpha: 0.35)),
+            ),
+            child: Column(
+              children: [
+                Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: accentColor, width: 1.5),
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Container(
+                  width: 48,
+                  height: 4,
+                  color: const Color(0xFF2D3433),
+                ),
+                const SizedBox(height: 3),
+                Container(width: 34, height: 2.5, color: accentColor),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Expanded(
+            child: _lineStack(
+              const Color(0xFF777F7D),
+              count: 9,
+              width: 82,
+              sectionColor: accentColor,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTimeline() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 14, 12, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(width: 62, height: 5, color: const Color(0xFF2D3433)),
+          const SizedBox(height: 4),
+          Container(width: 40, height: 3, color: accentColor),
+          const SizedBox(height: 8),
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Column(
+                  children: [
+                    for (var i = 0; i < 4; i++) ...[
+                      Container(
+                        width: 5,
+                        height: 5,
+                        decoration: BoxDecoration(
+                          color: accentColor,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                    ],
+                  ],
+                ),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: _lineStack(
+                    const Color(0xFF777F7D),
+                    count: 11,
+                    width: 68,
+                    sectionColor: accentColor,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -221,17 +283,32 @@ class TemplateMiniature extends StatelessWidget {
           height: 42,
           width: double.infinity,
           color: accentColor,
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Container(
-              width: 23,
-              height: 23,
-              margin: const EdgeInsets.only(left: 12),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Row(
+            children: [
+              Container(
+                width: 22,
+                height: 22,
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                ),
               ),
-            ),
+              const SizedBox(width: 7),
+              Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(width: 44, height: 4, color: Colors.white),
+                  const SizedBox(height: 3),
+                  Container(
+                    width: 32,
+                    height: 2.5,
+                    color: Colors.white.withValues(alpha: 0.78),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
         Padding(
@@ -247,48 +324,12 @@ class TemplateMiniature extends StatelessWidget {
     );
   }
 
-  Widget _buildExecutive() {
-    return Row(
-      children: [
-        Container(width: 6, height: double.infinity, color: accentColor),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 13, 10, 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(width: 62, height: 6, color: const Color(0xFF2D3433)),
-                const SizedBox(height: 6),
-                Container(width: 38, height: 3, color: accentColor),
-                const SizedBox(height: 9),
-                Container(
-                  height: 1,
-                  width: double.infinity,
-                  color: const Color(0xFFB8BEBD),
-                ),
-                const SizedBox(height: 8),
-                Expanded(
-                  child: _lineStack(
-                    const Color(0xFF777F7D),
-                    count: 7,
-                    width: 76,
-                    sectionColor: accentColor,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _lineStack(
-    Color lineColor, {
-    required int count,
-    required double width,
-    Color? sectionColor,
-  }) {
+      Color lineColor, {
+        required int count,
+        required double width,
+        Color? sectionColor,
+      }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

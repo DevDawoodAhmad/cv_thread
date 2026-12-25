@@ -48,7 +48,7 @@ class ResumeDateFormat {
     if (start == null) {
       return end ?? '';
     }
-    if (end == null) {
+    if (end == null || start == end) {
       return start;
     }
     return '$start - $end';
