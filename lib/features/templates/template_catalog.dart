@@ -22,8 +22,8 @@ const cvTemplateOptions = [
     label: 'Modern',
     category: 'Modern',
     supportsPhoto: true,
-    columnCount: 2,
-    description: 'Bold header, balanced sidebar',
+    columnCount: 1,
+    description: 'Bold top bar, crisp layout',
   ),
   CvTemplateOption(
     id: 'minimal',
@@ -31,7 +31,7 @@ const cvTemplateOptions = [
     category: 'Minimal',
     supportsPhoto: false,
     columnCount: 1,
-    description: 'Quiet type, generous space',
+    description: 'Quiet type, open space',
   ),
   CvTemplateOption(
     id: 'classic',
@@ -39,15 +39,15 @@ const cvTemplateOptions = [
     category: 'Classic',
     supportsPhoto: true,
     columnCount: 1,
-    description: 'Centered, traditional hierarchy',
+    description: 'Centered traditional look',
   ),
   CvTemplateOption(
     id: 'executive',
     label: 'Executive',
     category: 'Executive',
     supportsPhoto: true,
-    columnCount: 1,
-    description: 'Structured professional detail',
+    columnCount: 2,
+    description: 'Soft sidebar, structured',
   ),
   CvTemplateOption(
     id: 'split_sidebar',
@@ -55,7 +55,7 @@ const cvTemplateOptions = [
     category: 'Creative',
     supportsPhoto: true,
     columnCount: 2,
-    description: 'Sidebar details, main story',
+    description: 'Accent sidebar, clear flow',
   ),
   CvTemplateOption(
     id: 'ats_clean',
@@ -63,7 +63,7 @@ const cvTemplateOptions = [
     category: 'Minimal',
     supportsPhoto: false,
     columnCount: 1,
-    description: 'Plain, scanner-friendly layout',
+    description: 'Scanner-friendly single col',
   ),
   CvTemplateOption(
     id: 'timeline',
@@ -79,23 +79,23 @@ const cvTemplateOptions = [
     category: 'Creative',
     supportsPhoto: true,
     columnCount: 1,
-    description: 'Photo-led color header',
+    description: 'Photo-led color banner',
   ),
   CvTemplateOption(
     id: 'software_engineer',
     label: 'Software Engineer',
     category: 'Modern',
     supportsPhoto: false,
-    columnCount: 2,
-    description: 'Technical skills with a focused profile',
+    columnCount: 1,
+    description: 'Clean technical focus',
   ),
   CvTemplateOption(
     id: 'product_manager',
     label: 'Product Manager',
     category: 'Executive',
     supportsPhoto: false,
-    columnCount: 1,
-    description: 'Outcome-led leadership and delivery',
+    columnCount: 2,
+    description: 'Outcome-led sidebar layout',
   ),
   CvTemplateOption(
     id: 'academic_cv',
@@ -103,7 +103,7 @@ const cvTemplateOptions = [
     category: 'Classic',
     supportsPhoto: false,
     columnCount: 1,
-    description: 'Formal education and research history',
+    description: 'Education & research focus',
   ),
   CvTemplateOption(
     id: 'graduate',
@@ -111,7 +111,7 @@ const cvTemplateOptions = [
     category: 'Minimal',
     supportsPhoto: false,
     columnCount: 1,
-    description: 'Clear entry-level experience hierarchy',
+    description: 'Entry-level hierarchy',
   ),
   CvTemplateOption(
     id: 'clinical',
@@ -119,7 +119,7 @@ const cvTemplateOptions = [
     category: 'Minimal',
     supportsPhoto: false,
     columnCount: 1,
-    description: 'Credentials and care experience first',
+    description: 'Credentials first',
   ),
   CvTemplateOption(
     id: 'finance',
@@ -127,7 +127,7 @@ const cvTemplateOptions = [
     category: 'Executive',
     supportsPhoto: false,
     columnCount: 1,
-    description: 'Measured, detail-oriented presentation',
+    description: 'ATS single-col precision',
   ),
   CvTemplateOption(
     id: 'consultant',
@@ -135,7 +135,7 @@ const cvTemplateOptions = [
     category: 'Classic',
     supportsPhoto: false,
     columnCount: 1,
-    description: 'Client impact and expertise in focus',
+    description: 'Client impact in focus',
   ),
   CvTemplateOption(
     id: 'designer_portfolio',
@@ -143,7 +143,7 @@ const cvTemplateOptions = [
     category: 'Creative',
     supportsPhoto: true,
     columnCount: 2,
-    description: 'Visual profile with a project sidebar',
+    description: 'Visual accent sidebar',
   ),
   CvTemplateOption(
     id: 'creator_profile',
@@ -151,7 +151,7 @@ const cvTemplateOptions = [
     category: 'Creative',
     supportsPhoto: true,
     columnCount: 1,
-    description: 'Prominent profile photo and contact block',
+    description: 'Centered photo hero',
   ),
   CvTemplateOption(
     id: 'engineering',
@@ -159,7 +159,7 @@ const cvTemplateOptions = [
     category: 'Modern',
     supportsPhoto: false,
     columnCount: 1,
-    description: 'Technical experience in chronological order',
+    description: 'Chronological timeline',
   ),
   CvTemplateOption(
     id: 'legal',
@@ -167,7 +167,7 @@ const cvTemplateOptions = [
     category: 'Classic',
     supportsPhoto: false,
     columnCount: 1,
-    description: 'Traditional credentials and case experience',
+    description: 'Traditional credentials',
   ),
   CvTemplateOption(
     id: 'project_lead',
@@ -175,7 +175,7 @@ const cvTemplateOptions = [
     category: 'Modern',
     supportsPhoto: true,
     columnCount: 2,
-    description: 'Leadership profile with a balanced sidebar',
+    description: 'Balanced leadership sidebar',
   ),
 ];
 
@@ -185,13 +185,13 @@ const cvTemplateLayoutIds = <String, String>{
   'academic_cv': 'classic',
   'graduate': 'ats_clean',
   'clinical': 'minimal',
-  'finance': 'executive',
+  'finance': 'ats_clean',
   'consultant': 'classic',
   'designer_portfolio': 'split_sidebar',
-  'creator_profile': 'photo_header',
+  'creator_profile': 'creator_profile',
   'engineering': 'timeline',
   'legal': 'classic',
-  'project_lead': 'modern',
+  'project_lead': 'executive',
 };
 
 String cvTemplateLayoutId(String templateId) {
