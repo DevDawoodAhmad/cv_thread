@@ -49,7 +49,7 @@ class ResumesListNotifier extends AsyncNotifier<List<Resume>> {
     final trimmedTitle = _requireTitle(title);
     final timestamp = _now();
     Resume? created;
-    state = const AsyncLoading();
+    _showLoadingIfNoData();
     state = await AsyncValue.guard(() async {
       final repository = await ref.read(resumeRepositoryProvider.future);
       created = await repository.createWithDefaultSections(
@@ -94,7 +94,7 @@ class ResumesListNotifier extends AsyncNotifier<List<Resume>> {
   }
 
   Future<void> reload() async {
-    state = const AsyncLoading();
+    _showLoadingIfNoData();
     state = await AsyncValue.guard(() async {
       final repository = await ref.read(resumeRepositoryProvider.future);
       return repository.getAll();
@@ -104,12 +104,18 @@ class ResumesListNotifier extends AsyncNotifier<List<Resume>> {
   Future<void> _mutate(
     Future<void> Function(ResumeRepository repository) action,
   ) async {
-    state = const AsyncLoading();
+    _showLoadingIfNoData();
     state = await AsyncValue.guard(() async {
       final repository = await ref.read(resumeRepositoryProvider.future);
       await action(repository);
       return repository.getAll();
     });
+  }
+
+  void _showLoadingIfNoData() {
+    if (state.hasError || !state.hasValue) {
+      state = const AsyncLoading();
+    }
   }
 
   String _requireTitle(String title) {

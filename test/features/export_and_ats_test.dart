@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' as io;
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
@@ -28,6 +29,80 @@ import 'package:flutter_test/flutter_test.dart';
 const _resumeId = 91;
 
 void main() {
+  test('PDF retains non-empty built-in, extra, and custom sections', () async {
+    final source = _completeResume();
+    final customSection = Section(
+      id: 6,
+      resumeId: _resumeId,
+      type: 'custom',
+      title: 'Volunteer Work',
+      sortOrder: 5,
+      isVisible: true,
+    );
+    final document = ResumeEditorData(
+      resume: source.resume,
+      sections: [
+        ...source.sections,
+        ResumeEditorSection(
+          section: customSection,
+          entries: [
+            ResumeEditorEntry(
+              entry: Entry(
+                id: 7,
+                sectionId: 6,
+                title: 'Community Mentor',
+                isCurrent: false,
+                sortOrder: 0,
+              ),
+              bullets: const [
+                Bullet(
+                  id: 7,
+                  entryId: 7,
+                  content: 'Mentored twenty students in software engineering.',
+                  sortOrder: 0,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
+    );
+    final pdf = await const ResumePdfGenerator().buildPdf(document);
+    final renderedText = _extractCompressedPdfText(pdf);
+
+    for (final expectedText in [
+      'Ada',
+      'Software',
+      'Builds',
+      'reliable',
+      'Senior',
+      'Engineer',
+      'BSc',
+      'Computer',
+      'Science',
+      'Dart',
+      'Flutter',
+      'Analytics',
+      'Platform',
+      'VOLUNTEER',
+      'WORK',
+      'Community',
+      'Mentor',
+      'Mentored',
+      'students',
+    ]) {
+      expect(renderedText, contains(expectedText), reason: expectedText);
+    }
+
+    final docx = await const ResumeDocxGenerator().buildDocx(document);
+    final archive = ZipDecoder().decodeBytes(docx);
+    final xml = utf8.decode(
+      archive.findFile('word/document.xml')!.content as List<int>,
+    );
+    expect(xml, contains('VOLUNTEER WORK'));
+    expect(xml, contains('Mentored twenty students'));
+  });
+
   test('builds a cover letter PDF locally with a sanitized filename', () async {
     final generator = const CoverLetterPdfGenerator();
     final bytes = await generator.buildPdf(
@@ -134,27 +209,25 @@ void main() {
   });
 
   test('builds supported layouts with an invalid accent fallback', () async {
-    for (final templateId in [
-      'modern',
-      'minimal',
-      'classic',
-      'executive',
-      'split_sidebar',
-      'ats_clean',
-      'timeline',
-      'photo_header',
-    ]) {
+    for (final template in cvTemplateOptions) {
       final source = _completeResume();
       final document = ResumeEditorData(
         resume: source.resume.copyWith(
-          templateId: templateId,
+          templateId: template.id,
           accentColor: 'not-a-color',
         ),
         sections: source.sections,
       );
       final bytes = await const ResumePdfGenerator().buildPdf(document);
 
-      expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+      expect(String.fromCharCodes(bytes.take(5)), '%PDF-', reason: template.id);
+      final docx = await const ResumeDocxGenerator().buildDocx(document);
+      final files = ZipDecoder().decodeBytes(docx).files;
+      expect(
+        files.map((file) => file.name),
+        contains('word/document.xml'),
+        reason: template.id,
+      );
     }
   });
 
@@ -218,12 +291,20 @@ void main() {
       final templates = {
         for (final template in cvTemplateOptions) template.id: template,
       };
-      expect(templates, hasLength(8));
+      expect(templates, hasLength(20));
       expect(templates['photo_header']!.supportsPhoto, isTrue);
       expect(templates['modern']!.supportsPhoto, isTrue);
       expect(templates['ats_clean']!.supportsPhoto, isFalse);
       expect(templates['minimal']!.supportsPhoto, isFalse);
       expect(templates['timeline']!.label, 'Timeline');
+      for (final template in cvTemplateOptions) {
+        expect(
+          cvTemplateLayoutId(template.id),
+          isNotEmpty,
+          reason: template.id,
+        );
+        expect(template.columnCount, anyOf(1, 2), reason: template.id);
+      }
     },
   );
 
@@ -284,6 +365,21 @@ void main() {
 
     expect(completeReport.score, greaterThan(minimalReport.score));
     expect(completeReport.score, completeReport.maximumScore);
+    expect(
+      completeReport.checks.fold<int>(
+        0,
+        (total, check) => total + check.points,
+      ),
+      completeReport.score,
+    );
+    expect(
+      completeReport.checks.fold<int>(
+        0,
+        (total, check) => total + check.maximumPoints,
+      ),
+      completeReport.maximumScore,
+    );
+    expect(completeReport.maximumScore, 100);
     expect(
       minimalReport.suggestions.map((check) => check.title),
       containsAll([
@@ -372,6 +468,31 @@ void main() {
     expect(find.text('ATS Checklist'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+}
+
+String _extractCompressedPdfText(Uint8List bytes) {
+  final source = latin1.decode(bytes, allowInvalid: true);
+  final output = StringBuffer();
+  for (final match in RegExp(r'stream\r?\n').allMatches(source)) {
+    final end = source.indexOf('endstream', match.end);
+    if (end < 0) {
+      continue;
+    }
+    final compressed = source
+        .substring(match.end, end)
+        .replaceFirst(RegExp(r'\r?\n$'), '');
+    try {
+      output.write(
+        latin1.decode(
+          io.ZLibDecoder().convert(latin1.encode(compressed)),
+          allowInvalid: true,
+        ),
+      );
+    } on FormatException {
+      continue;
+    }
+  }
+  return output.toString();
 }
 
 ResumeEditorData _completeResume() {

@@ -58,6 +58,13 @@ void main() {
     await temporaryDirectory.delete(recursive: true);
   });
 
+  test('database open future is reused after its first lazy open', () async {
+    final firstOpen = appDatabase.database;
+    final secondOpen = appDatabase.database;
+    expect(identical(firstOpen, secondOpen), isTrue);
+    expect(identical(await firstOpen, await secondOpen), isTrue);
+  });
+
   test(
     'persists the resume hierarchy, cascades deletes, and seeds phrases',
     () async {
@@ -152,6 +159,40 @@ void main() {
     expect(await preferences.getBool('notifications_enabled'), isTrue);
     expect(await preferences.getBool('draft_reminders_enabled'), isTrue);
   });
+
+  test(
+    'Smart Phrase search matches case-insensitive word prefixes and tokens',
+    () async {
+      final multiTokenResults = await bulletLibraryDao.search(
+        query: 'OPTIMIZED quer',
+      );
+      expect(multiTokenResults, hasLength(1));
+      expect(
+        multiTokenResults.single.content,
+        contains('Optimized database queries'),
+      );
+      final prefixResults = await bulletLibraryDao.search(query: 'perfor');
+      expect(prefixResults, isNotEmpty);
+      expect(
+        prefixResults.every(
+          (item) =>
+              item.skillTag.toLowerCase().startsWith('perfor') ||
+              item.content.toLowerCase().contains('performance'),
+        ),
+        isTrue,
+      );
+
+      final reversedTokens = await bulletLibraryDao.search(
+        query: 'AUTOMATED REPORT',
+        roleCategory: 'Data & Analytics',
+      );
+      expect(reversedTokens, hasLength(1));
+      expect(
+        reversedTokens.single.content,
+        contains('Automated recurring reports'),
+      );
+    },
+  );
 
   test(
     'upgrades v2 preferences additively without dropping resume data',

@@ -78,6 +78,30 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('role recommendations remain within a narrow editor viewport', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await _mountEditor(tester, _MemoryResumeEditorRepository());
+    final headline = find.byKey(const ValueKey('personal_headline'));
+    await tester.ensureVisible(headline);
+    await tester.enterText(
+      headline,
+      'Senior Electrical Power Systems Engineer with extensive experience',
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('role_recommendations')),
+    );
+
+    expect(find.byKey(const ValueKey('role_recommendations')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('custom sections can be named and opened in the editor', (
     tester,
   ) async {
@@ -292,6 +316,19 @@ void main() {
         findsNothing,
       );
 
+      await tester.enterText(
+        find.byKey(const ValueKey('phrase_search_field')),
+        'no matching phrase',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('No phrases match this search.'), findsOneWidget);
+      expect(find.textContaining('Try shorter word prefixes'), findsOneWidget);
+
+      await tester.enterText(
+        find.byKey(const ValueKey('phrase_search_field')),
+        '',
+      );
+      await tester.pumpAndSettle();
       await tester.tap(
         find.text('Built accessible Flutter features for mobile customers.'),
       );

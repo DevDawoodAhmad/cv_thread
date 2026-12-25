@@ -164,7 +164,9 @@ class ResumeEditorNotifier extends AsyncNotifier<ResumeEditorData> {
   }
 
   Future<void> reload() async {
-    state = const AsyncLoading();
+    if (state.hasError || !state.hasValue) {
+      state = const AsyncLoading();
+    }
     state = await AsyncValue.guard(() async {
       final repository = await ref.read(resumeEditorRepositoryProvider.future);
       return repository.load(resumeId);

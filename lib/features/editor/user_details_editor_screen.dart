@@ -576,7 +576,11 @@ class _UserDetailsEditorScreenState
             children: [
               for (final label in recommendation.linkLabels)
                 Chip(
-                  label: Text(label),
+                  label: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   visualDensity: VisualDensity.compact,
                   backgroundColor: AppColors.raisedSurface,
                   labelStyle: const TextStyle(
@@ -600,23 +604,37 @@ class _UserDetailsEditorScreenState
           Text(
             'Smart Phrase priorities: '
             '${recommendation.phrasePriorities.join(' · ')}',
+            softWrap: true,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(color: AppColors.secondaryText, height: 1.4),
           ),
           TextButton.icon(
             key: const ValueKey('apply_recommended_phrase'),
             onPressed: () => _applyRecommendedPhrase(data, recommendation),
             icon: const Icon(Icons.add_comment_outlined, size: 18),
-            label: const Text('Insert a local starter phrase'),
+            label: const Text(
+              'Insert a local starter phrase',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
           Text(
             'Section nudge: ${recommendation.sectionNudges.first}',
+            softWrap: true,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(color: AppColors.secondaryText, height: 1.4),
           ),
           TextButton.icon(
             key: const ValueKey('open_recommended_section'),
             onPressed: () => _jumpToStep(recommendation.nudgeStep),
             icon: const Icon(Icons.arrow_forward, size: 18),
-            label: Text('Open ${_baseStepNames[recommendation.nudgeStep]}'),
+            label: Text(
+              'Open ${_baseStepNames[recommendation.nudgeStep]}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ],
       ),

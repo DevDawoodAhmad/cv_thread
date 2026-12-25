@@ -110,7 +110,7 @@ class ResumePdfGenerator {
     final firstPersonalEntry = personal == null || personal.entries.isEmpty
         ? null
         : personal.entries.first;
-    final style = document.resume.templateId.toLowerCase();
+    final style = cvTemplateLayoutId(document.resume.templateId).toLowerCase();
     final content = <pw.Widget>[
       _buildHeader(
         document,
@@ -227,12 +227,12 @@ class ResumePdfGenerator {
     final summary = personalEntry == null
         ? null
         : _personalValue(personalEntry.bullets, 'Summary:');
-    final style = document.resume.templateId.toLowerCase();
+    final style = cvTemplateLayoutId(document.resume.templateId).toLowerCase();
     final isMinimal =
         style == 'minimal' || style == 'ats_clean' || style == 'timeline';
     final isExecutive = style == 'executive' || style == 'split_sidebar';
     final isPhotoHeader = style == 'photo_header';
-    final isClassic = document.resume.templateId.toLowerCase() == 'classic';
+    final isClassic = style == 'classic';
     final photoHeaderTextColor = _isDarkAccentColor(document.resume.accentColor)
         ? PdfColors.white
         : PdfColors.black;

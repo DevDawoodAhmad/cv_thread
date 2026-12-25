@@ -181,10 +181,35 @@ class _SmartPhraseBankSheetState extends ConsumerState<SmartPhraseBankSheet> {
                   ),
                 ),
                 data: (items) => items.isEmpty
-                    ? const Center(
-                        child: Text(
-                          'No phrases match this search.',
-                          style: TextStyle(color: AppColors.secondaryText),
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.search_off_rounded,
+                                color: AppColors.secondaryText,
+                                size: 32,
+                              ),
+                              const SizedBox(height: 8),
+                              const Text(
+                                'No phrases match this search.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: AppColors.primaryText,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Try shorter word prefixes or select All to clear the category filter.',
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: AppColors.secondaryText),
+                              ),
+                            ],
+                          ),
                         ),
                       )
                     : ListView.separated(
