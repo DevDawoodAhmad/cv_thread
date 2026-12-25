@@ -9,6 +9,7 @@ import 'package:cv_thread/domain/repositories/resume_editor_repository.dart';
 import 'package:cv_thread/features/editor/presentation/editor_providers.dart';
 import 'package:cv_thread/features/preview/resume_preview_screen.dart';
 import 'package:cv_thread/features/preview/widgets/resume_document_preview.dart';
+import 'package:cv_thread/features/templates/template_catalog.dart';
 import 'package:cv_thread/features/templates/template_selection_screen.dart';
 import 'package:cv_thread/features/templates/widgets/template_miniature.dart';
 import 'package:flutter/material.dart';
@@ -27,21 +28,12 @@ void main() {
         home: Scaffold(
           body: Wrap(
             children: [
-              for (final template in [
-                'modern',
-                'minimal',
-                'classic',
-                'executive',
-                'split_sidebar',
-                'ats_clean',
-                'timeline',
-                'photo_header',
-              ])
+              for (final template in cvTemplateOptions)
                 SizedBox(
                   width: 80,
                   height: 82,
                   child: TemplateMiniature(
-                    templateId: template,
+                    templateId: template.id,
                     accentColor: const Color(0xFF2DD4BF),
                   ),
                 ),
@@ -131,7 +123,8 @@ void main() {
                 Bullet(
                   id: 1,
                   entryId: 1,
-                  content: 'Email: very.long.address@example-organization.org',
+                  content:
+                      'Email: extremelylongaddresswithoutbreakpoints0123456789@example-organization.org',
                   sortOrder: 0,
                 ),
               ],

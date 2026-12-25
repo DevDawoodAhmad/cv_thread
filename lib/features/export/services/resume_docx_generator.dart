@@ -37,7 +37,9 @@ class ResumeDocxGenerator {
         : path.extension(photoPath).toLowerCase();
     final photoFormat = photoExtension == '.png' ? 'png' : 'jpeg';
     final accent = _normalizeAccent(output.resume.accentColor);
-    final templateId = output.resume.templateId.toLowerCase();
+    final templateId = cvTemplateLayoutId(
+      output.resume.templateId,
+    ).toLowerCase();
     final centeredHeader = templateId == 'classic';
     final photoHeaderTextColor = _isDarkAccent(accent) ? 'FFFFFF' : '202927';
     final paragraphs = <String>[];

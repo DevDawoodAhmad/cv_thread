@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../template_catalog.dart';
 
 class TemplateMiniature extends StatelessWidget {
   const TemplateMiniature({
@@ -41,23 +42,24 @@ class TemplateMiniature extends StatelessWidget {
   }
 
   Widget _buildArtwork() {
-    if (templateId == 'executive') {
+    final layoutId = cvTemplateLayoutId(templateId);
+    if (layoutId == 'executive') {
       return _buildExecutive();
     }
-    if (templateId == 'split_sidebar') {
+    if (layoutId == 'split_sidebar') {
       return _buildSplitSidebar();
     }
-    if (templateId == 'timeline') {
+    if (layoutId == 'timeline') {
       return _buildTimeline();
     }
-    if (templateId == 'ats_clean') {
+    if (layoutId == 'ats_clean') {
       return _buildAtsClean();
     }
-    if (templateId == 'photo_header') {
+    if (layoutId == 'photo_header') {
       return _buildPhotoHeader();
     }
-    final isModern = templateId == 'modern';
-    final isClassic = templateId == 'classic';
+    final isModern = layoutId == 'modern';
+    final isClassic = layoutId == 'classic';
 
     return Column(
       crossAxisAlignment: isClassic

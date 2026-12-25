@@ -1,7 +1,14 @@
 import 'package:cv_thread/core/theme/app_theme.dart';
+import 'package:cv_thread/domain/models/bullet.dart';
+import 'package:cv_thread/domain/models/entry.dart';
+import 'package:cv_thread/domain/models/personal_details.dart';
 import 'package:cv_thread/domain/models/resume.dart';
+import 'package:cv_thread/domain/models/resume_editor_data.dart';
 import 'package:cv_thread/domain/models/section.dart';
+import 'package:cv_thread/domain/repositories/resume_editor_repository.dart';
 import 'package:cv_thread/domain/repositories/resume_repository.dart';
+import 'package:cv_thread/features/editor/presentation/editor_providers.dart';
+import 'package:cv_thread/features/editor/user_details_editor_screen.dart';
 import 'package:cv_thread/features/onboarding/onboarding_screen.dart';
 import 'package:cv_thread/features/resumes_list/presentation/resumes_providers.dart';
 import 'package:cv_thread/features/resumes_list/resumes_home_screen.dart';
@@ -49,6 +56,9 @@ void main() {
       ProviderScope(
         overrides: [
           resumeRepositoryProvider.overrideWith((ref) async => repository),
+          resumeEditorRepositoryProvider.overrideWith(
+            (ref) async => _MemoryResumeEditorRepository(repository),
+          ),
         ],
         child: MaterialApp(theme: AppTheme.dark, home: ResumesHomeScreen()),
       ),
@@ -65,10 +75,12 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('confirm_template_first')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Product Designer'), findsOneWidget);
     final created = (await repository.getAll()).single;
     expect(created.templateId, 'minimal');
     expect(repository.sectionsFor(created.id!), hasLength(4));
+    expect(find.byType(UserDetailsEditorScreen), findsOneWidget);
+    expect(find.text('User Details'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('onboarding navigates directly to Home without auth', (
@@ -98,6 +110,67 @@ void main() {
     expect(find.text('Good evening'), findsOneWidget);
     expect(find.text('Welcome back'), findsNothing);
   });
+}
+
+class _MemoryResumeEditorRepository implements ResumeEditorRepository {
+  const _MemoryResumeEditorRepository(this.resumeRepository);
+
+  final _MemoryResumeRepository resumeRepository;
+
+  @override
+  Future<ResumeEditorData> load(int resumeId) async {
+    final resume = await resumeRepository.getById(resumeId);
+    if (resume == null) {
+      throw StateError('Unknown test resume $resumeId.');
+    }
+    return ResumeEditorData(
+      resume: resume,
+      sections: [
+        for (final section in resumeRepository.sectionsFor(resumeId))
+          ResumeEditorSection(section: section, entries: const []),
+      ],
+    );
+  }
+
+  @override
+  Future<Resume> updateResume(Resume resume) => throw UnimplementedError();
+
+  @override
+  Future<Entry> addEntry(Entry entry) => throw UnimplementedError();
+
+  @override
+  Future<Entry> updateEntry(Entry entry) => throw UnimplementedError();
+
+  @override
+  Future<void> deleteEntry(int entryId) => throw UnimplementedError();
+
+  @override
+  Future<Bullet> addBullet(Bullet bullet) => throw UnimplementedError();
+
+  @override
+  Future<Bullet> updateBullet(Bullet bullet) => throw UnimplementedError();
+
+  @override
+  Future<void> deleteBullet(int bulletId) => throw UnimplementedError();
+
+  @override
+  Future<void> savePersonalDetails(int resumeId, PersonalDetails details) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Section> addSection(int resumeId, String title) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Section> renameSection(int sectionId, String title) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> deleteSection(int sectionId) => throw UnimplementedError();
+
+  @override
+  Future<void> reorderSections(int resumeId, List<int> sectionIds) =>
+      throw UnimplementedError();
 }
 
 class _MemoryResumeRepository implements ResumeRepository {

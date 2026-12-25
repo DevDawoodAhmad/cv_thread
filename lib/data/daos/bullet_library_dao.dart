@@ -57,14 +57,17 @@ class BulletLibraryDao {
     final clauses = <String>[];
     final arguments = <Object?>[];
     final category = roleCategory?.trim();
-    final term = query?.trim();
+    final terms = RegExp(r'[a-z0-9]+')
+        .allMatches(query?.toLowerCase() ?? '')
+        .map((match) => match[0]!)
+        .toList(growable: false);
 
     if (category != null && category.isNotEmpty) {
       clauses.add('role_category = ?');
       arguments.add(category);
     }
-    if (term != null && term.isNotEmpty) {
-      clauses.add('(content LIKE ? OR skill_tag LIKE ?)');
+    for (final term in terms) {
+      clauses.add('(LOWER(content) LIKE ? OR LOWER(skill_tag) LIKE ?)');
       final pattern = '%$term%';
       arguments
         ..add(pattern)
@@ -77,7 +80,25 @@ class BulletLibraryDao {
       whereArgs: arguments.isEmpty ? null : arguments,
       orderBy: 'role_category ASC, skill_tag ASC, id ASC',
     );
-    return rows.map(BulletLibraryItem.fromMap).toList(growable: false);
+    final candidates = rows.map(BulletLibraryItem.fromMap);
+    if (terms.isEmpty) {
+      return candidates.toList(growable: false);
+    }
+    return candidates
+        .where(
+          (item) => terms.every(
+            (term) =>
+                _hasWordPrefix(item.content, term) ||
+                _hasWordPrefix(item.skillTag, term),
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  bool _hasWordPrefix(String value, String prefix) {
+    return RegExp(r'[a-z0-9]+')
+        .allMatches(value.toLowerCase())
+        .any((match) => match[0]!.startsWith(prefix));
   }
 
   Future<int> update(BulletLibraryItem item) {

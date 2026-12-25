@@ -55,7 +55,7 @@ class ResumeDocumentPreview extends StatelessWidget {
                     style: TextStyle(color: Color(0xFF66706E)),
                   ),
                 )
-              : switch (document.resume.templateId) {
+              : switch (cvTemplateLayoutId(document.resume.templateId)) {
                   'minimal' => _buildMinimal(textStyle),
                   'ats_clean' => _buildMinimal(textStyle, atsClean: true),
                   'classic' => _buildClassic(textStyle),
@@ -330,6 +330,9 @@ class _PersonalHeader extends StatelessWidget {
           entry?.entry.title.isNotEmpty == true
               ? entry!.entry.title
               : fallbackName,
+          softWrap: true,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
           textAlign: alignment,
           style: TextStyle(
             color: foreground,
@@ -343,6 +346,9 @@ class _PersonalHeader extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             entry!.entry.subtitle!,
+            softWrap: true,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             textAlign: alignment,
             style: TextStyle(
               color: inverseColors ? foreground : style.accent,
@@ -363,7 +369,8 @@ class _PersonalHeader extends StatelessWidget {
                 Text(
                   contact,
                   softWrap: true,
-                  overflow: TextOverflow.clip,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: inverseColors ? foreground : const Color(0xFF555E5C),
                     fontFamily: style.bodyFont,

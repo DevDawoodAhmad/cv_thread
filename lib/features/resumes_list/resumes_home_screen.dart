@@ -6,6 +6,7 @@ import '../../core/theme/app_theme.dart';
 import '../../domain/models/resume.dart';
 import '../editor/user_details_editor_screen.dart';
 import '../import_export/import_resume_screen.dart';
+import '../templates/template_catalog.dart';
 import '../templates/widgets/template_gallery_picker.dart';
 import 'presentation/resumes_providers.dart';
 
@@ -70,9 +71,15 @@ class _ResumesHomeScreenState extends ConsumerState<ResumesHomeScreen> {
             const SizedBox(height: 12),
             resumes.when(
               loading: () => const Padding(
-                padding: EdgeInsets.symmetric(vertical: 28),
-                child: Center(
-                  child: CircularProgressIndicator(color: AppColors.primary),
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.all(Radius.circular(99)),
+                  child: LinearProgressIndicator(
+                    key: ValueKey('resume_list_loading'),
+                    minHeight: 3,
+                    color: AppColors.primary,
+                    backgroundColor: AppColors.raisedSurface,
+                  ),
                 ),
               ),
               error: (error, stackTrace) => _LoadError(
@@ -163,6 +170,7 @@ class _ResumesHomeScreenState extends ConsumerState<ResumesHomeScreen> {
       );
       return;
     }
+    await _openEditor(resume);
   }
 
   Future<void> _importResume() async {
@@ -717,7 +725,8 @@ class _TemplateTag extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         child: Text(
-          templateId,
+          cvTemplateOptionForId(templateId)?.label ??
+              templateId.replaceAll('_', ' '),
           style: Theme.of(
             context,
           ).textTheme.labelSmall?.copyWith(color: AppColors.secondaryText),

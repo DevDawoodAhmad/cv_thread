@@ -1,7 +1,7 @@
-# CraftCV — Repo Instructions for Copilot CLI & IDE
+# Skill Studio — Repo Instructions for Copilot CLI & IDE
 
 ## Workspace & Constraints
-- Local folder: cv_thread (Flutter/Dart Resume & CV Maker app).
+- Workspace/package slug: `cv_thread` (Flutter/Dart Skill Studio resume builder).
 - Cost constraint: $0/month recurring cost for client. NO paid LLM/AI APIs at runtime. Use offline SQLite `bullet_library` (Smart Phrase Bank) + rule-based ATS checks.
 - Database project: Normalized SQLite (sqflite) with PRAGMA foreign_keys = ON, ON DELETE CASCADE, indexes, migrations, and seed data.
 - Course alignment: MAD Theory & Lab (CSMA-424 / CSMA-424-L, Weeks 10–16): Clean Architecture, Riverpod state, image_picker, animations, unit & widget tests, DevTools profiling, optional Crashlytics hook, CI/CD, release .aab.
