@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 
@@ -29,8 +31,25 @@ class _CoverLetterBuilderScreenState extends State<CoverLetterBuilderScreen> {
     super.dispose();
   }
 
+  int get _wordCount {
+    final text = _bodyController.text.trim();
+    if (text.isEmpty) {
+      return 0;
+    }
+    return text.split(RegExp(r'\s+')).length;
+  }
+
+  bool get _canExport =>
+      !_isExporting &&
+          _nameController.text.trim().isNotEmpty &&
+          _bodyController.text.trim().isNotEmpty;
+
   @override
   Widget build(BuildContext context) {
+    final missingRequired =
+        _nameController.text.trim().isEmpty ||
+            _bodyController.text.trim().isEmpty;
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -40,9 +59,10 @@ class _CoverLetterBuilderScreenState extends State<CoverLetterBuilderScreen> {
       ),
       body: ListView(
         padding: const EdgeInsets.all(AppTheme.horizontalScreenInset),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         children: [
           const Text(
-            'Draft and export locally. Nothing is sent to a service.',
+            'Drafted and exported offline on your device.',
             style: TextStyle(color: AppColors.secondaryText),
           ),
           const SizedBox(height: 18),
@@ -75,53 +95,77 @@ class _CoverLetterBuilderScreenState extends State<CoverLetterBuilderScreen> {
             key: const ValueKey('cover_letter_body'),
             controller: _bodyController,
             minLines: 8,
-            maxLines: 14,
+            maxLines: null,
+            keyboardType: TextInputType.multiline,
             textCapitalization: TextCapitalization.sentences,
             onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Letter',
               alignLabelWithHint: true,
               hintText:
-                  'Explain your interest, relevant experience, and what you can contribute.',
+              'Explain your interest, relevant experience, and what you can contribute.',
+              helperText: '$_wordCount words',
             ),
           ),
           const SizedBox(height: 20),
           FilledButton.icon(
             key: const ValueKey('export_cover_letter'),
-            onPressed:
-                _isExporting ||
-                    _nameController.text.trim().isEmpty ||
-                    _bodyController.text.trim().isEmpty
-                ? null
-                : _export,
+            onPressed: _canExport ? _export : null,
             icon: _isExporting
                 ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+              dimension: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
                 : const Icon(Icons.picture_as_pdf_outlined),
             label: const Text('Export PDF'),
           ),
+          if (missingRequired) ...[
+            const SizedBox(height: 8),
+            const Text(
+              'Enter your name and letter body to export.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.secondaryText, fontSize: 12.5),
+            ),
+          ],
         ],
       ),
     );
   }
 
   Future<void> _export() async {
+    FocusScope.of(context).unfocus();
     setState(() => _isExporting = true);
     final filename = CoverLetterPdfGenerator.sanitizeFilename(
       '${_nameController.text.trim()} cover letter',
     );
     try {
+      // Pre-build PDF bytes before opening the OS print preview so
+      // rendering errors fail fast instead of hanging on a blank sheet.
+      final pdfBytes = await const CoverLetterPdfGenerator()
+          .buildPdf(
+        name: _nameController.text,
+        role: _roleController.text,
+        recipient: _recipientController.text,
+        body: _bodyController.text,
+      )
+          .timeout(const Duration(seconds: 15));
+
+      if (!mounted) {
+        return;
+      }
+
       await Printing.layoutPdf(
         name: '$filename.pdf',
-        onLayout: (_) => const CoverLetterPdfGenerator().buildPdf(
-          name: _nameController.text,
-          role: _roleController.text,
-          recipient: _recipientController.text,
-          body: _bodyController.text,
-        ),
+        onLayout: (_) async => pdfBytes,
       );
+    } on TimeoutException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Cover letter rendering timed out. Please try again.'),
+          ),
+        );
+      }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

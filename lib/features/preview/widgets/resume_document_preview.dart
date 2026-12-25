@@ -806,10 +806,10 @@ class _DocumentTextStyle {
     required this.bodyFont,
     required this.accent,
     required double scale,
-  }) : headingSize = 15 * scale,
-        sectionSize = 9.5 * scale,
-        bodySize = 8.5 * scale,
-        smallSize = 7.5 * scale;
+  }) : headingSize = 16.5 * scale,
+        sectionSize = 10.5 * scale,
+        bodySize = 9.5 * scale,
+        smallSize = 8.5 * scale;
 
   final String headingFont;
   final String bodyFont;
@@ -878,13 +878,9 @@ double _contrastRatio(double lumA, double lumB) {
 }
 
 Color _bestForeground(Color background) {
-  final bgLum = _relativeLuminance(background);
-  final whiteContrast = _contrastRatio(1.0, bgLum);
-  final darkContrast = _contrastRatio(
-    bgLum,
-    _relativeLuminance(const Color(0xFF101818)),
-  );
-  return whiteContrast >= darkContrast ? Colors.white : const Color(0xFF101818);
+  return _relativeLuminance(background) <= 0.42
+      ? Colors.white
+      : const Color(0xFF101818);
 }
 
 Color _readableAccentOnWhite(Color accent) {

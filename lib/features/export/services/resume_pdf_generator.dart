@@ -199,7 +199,7 @@ class ResumePdfGenerator {
         _safePdfText(name.isEmpty ? document.resume.title : name),
         style: pw.TextStyle(
           font: headingFont,
-          fontSize: 17,
+          fontSize: 19,
           color: sidebarFg,
         ),
       ),
@@ -223,7 +223,7 @@ class ResumePdfGenerator {
               _safePdfText(contact),
               style: pw.TextStyle(
                 font: bodyFont,
-                fontSize: 7.5,
+                fontSize: 8.5,
                 color: sidebarMuted,
                 lineSpacing: 1.4,
               ),
@@ -236,7 +236,7 @@ class ResumePdfGenerator {
           _safePdfText(summary),
           style: pw.TextStyle(
             font: bodyFont,
-            fontSize: 8,
+            fontSize: 9,
             color: sidebarMuted,
             lineSpacing: 1.8,
           ),
@@ -248,7 +248,7 @@ class ResumePdfGenerator {
           _safePdfText(skillsSection!.section.title.toUpperCase()),
           style: pw.TextStyle(
             font: headingFont,
-            fontSize: 9.5,
+            fontSize: 10.5,
             color: sidebarFg,
           ),
         ),
@@ -265,7 +265,7 @@ class ResumePdfGenerator {
               '-  ${_safePdfText(skill)}',
               style: pw.TextStyle(
                 font: bodyFont,
-                fontSize: 8,
+                fontSize: 9,
                 color: sidebarMuted,
               ),
             ),
@@ -422,7 +422,7 @@ class ResumePdfGenerator {
                   index + column < skills.length
                       ? '-  ${_safePdfText(skills[index + column])}'
                       : '',
-                  style: pw.TextStyle(font: bodyFont, fontSize: 8.5),
+                  style: pw.TextStyle(font: bodyFont, fontSize: 9.5),
                 ),
               ),
           ],
@@ -496,7 +496,7 @@ class ResumePdfGenerator {
                   textAlign: pw.TextAlign.center,
                   style: pw.TextStyle(
                     font: headingFont,
-                    fontSize: 22,
+                    fontSize: 25,
                     color: PdfColor.fromInt(0xFF1C2423),
                   ),
                 ),
@@ -507,7 +507,7 @@ class ResumePdfGenerator {
                     textAlign: pw.TextAlign.center,
                     style: pw.TextStyle(
                       font: bodyFont,
-                      fontSize: 10.5,
+                      fontSize: 11.5,
                       color: _readableAccent(accent),
                     ),
                   ),
@@ -561,7 +561,7 @@ class ResumePdfGenerator {
           textAlign: isClassic ? pw.TextAlign.center : pw.TextAlign.left,
           style: pw.TextStyle(
             font: headingFont,
-            fontSize: 22,
+            fontSize: 25,
             color: bannerFg,
           ),
         ),
@@ -572,7 +572,7 @@ class ResumePdfGenerator {
             textAlign: isClassic ? pw.TextAlign.center : pw.TextAlign.left,
             style: pw.TextStyle(
               font: bodyFont,
-              fontSize: 10.5,
+              fontSize: 11.5,
               color: isPhotoHeader ? bannerFg : _readableAccent(accent),
             ),
           ),
@@ -584,7 +584,7 @@ class ResumePdfGenerator {
             textAlign: isClassic ? pw.TextAlign.center : pw.TextAlign.left,
             style: pw.TextStyle(
               font: bodyFont,
-              fontSize: 8.5,
+              fontSize: 9,
               color: bannerMuted,
             ),
           ),
@@ -737,7 +737,7 @@ class ResumePdfGenerator {
             _safePdfText(title.toUpperCase()),
             style: pw.TextStyle(
               font: headingFont,
-              fontSize: 10.5,
+              fontSize: 11.5,
               color: PdfColor.fromInt(0xFF202927),
             ),
           ),
@@ -785,7 +785,7 @@ class ResumePdfGenerator {
               pw.Expanded(
                 child: pw.Text(
                   _safePdfText(entry.title),
-                  style: pw.TextStyle(font: bodyBold, fontSize: 9.5),
+                  style: pw.TextStyle(font: bodyBold, fontSize: 10.5),
                 ),
               ),
               if (dates.isNotEmpty)
@@ -796,7 +796,7 @@ class ResumePdfGenerator {
                     textAlign: pw.TextAlign.right,
                     style: pw.TextStyle(
                       font: bodyFont,
-                      fontSize: 8,
+                      fontSize: 8.5,
                       color: PdfColors.grey700,
                     ),
                   ),
@@ -811,7 +811,7 @@ class ResumePdfGenerator {
               _safePdfText(subtitle),
               style: pw.TextStyle(
                 font: bodyFont,
-                fontSize: 8.5,
+                fontSize: 9.5,
                 color: PdfColors.grey700,
               ),
             ),
@@ -823,8 +823,8 @@ class ResumePdfGenerator {
               '-  ${_safePdfText(bullet.content)}',
               style: pw.TextStyle(
                 font: bodyFont,
-                fontSize: 8.5,
-                lineSpacing: minimal ? 2 : 1.2,
+                fontSize: 9.5,
+                lineSpacing: minimal ? 2 : 1.4,
                 color: PdfColors.grey800,
               ),
             ),
@@ -1001,13 +1001,7 @@ class ResumePdfGenerator {
   }
 
   PdfColor _onColor(PdfColor bg) {
-    final bgLum = _relativeLuminance(bg);
-    final whiteContrast = _contrastRatio(1.0, bgLum);
-    final darkContrast = _contrastRatio(
-      bgLum,
-      _relativeLuminance(PdfColor.fromInt(0xFF101818)),
-    );
-    return whiteContrast >= darkContrast
+    return _relativeLuminance(bg) <= 0.42
         ? PdfColors.white
         : PdfColor.fromInt(0xFF101818);
   }

@@ -165,7 +165,7 @@ class TemplateMiniature extends StatelessWidget {
         children: [
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
             decoration: BoxDecoration(
               color: accentColor.withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(6),
@@ -193,11 +193,11 @@ class TemplateMiniature extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Expanded(
             child: _lineStack(
               const Color(0xFF777F7D),
-              count: 9,
+              count: 7,
               width: 82,
               sectionColor: accentColor,
             ),

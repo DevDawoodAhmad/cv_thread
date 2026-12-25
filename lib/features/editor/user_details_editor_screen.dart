@@ -148,10 +148,10 @@ class _UserDetailsEditorScreenState
       bottomNavigationBar: data == null
           ? null
           : _EditorBottomBar(
-              isSaving: _isSaving,
-              onBack: _goBack,
-              onContinue: () => _saveAndContinue(data),
-            ),
+        isSaving: _isSaving,
+        onBack: _goBack,
+        onContinue: () => _saveAndContinue(data),
+      ),
     );
   }
 
@@ -182,7 +182,9 @@ class _UserDetailsEditorScreenState
         data,
         type: 'education',
         title: 'Education',
-        addLabel: 'Add another education',
+        addLabel: (data.sectionOf('education')?.entries.isEmpty ?? true)
+            ? 'Add education'
+            : 'Add another education',
         emptyMessage: 'Add a degree, course, or other education.',
         entryTitleLabel: 'Degree',
         entrySubtitleLabel: 'Institution',
@@ -191,7 +193,9 @@ class _UserDetailsEditorScreenState
         data,
         type: 'experience',
         title: 'Experience',
-        addLabel: 'Add another experience',
+        addLabel: (data.sectionOf('experience')?.entries.isEmpty ?? true)
+            ? 'Add experience'
+            : 'Add another experience',
         emptyMessage: 'Add a role to highlight your experience.',
         entryTitleLabel: 'Role / Title',
         entrySubtitleLabel: 'Company',
@@ -270,7 +274,7 @@ class _UserDetailsEditorScreenState
                 label,
                 _linkControllers[label]!,
                 key:
-                    'personal_link_${label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_')}',
+                'personal_link_${label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_')}',
                 keyboardType: TextInputType.url,
               ),
         ],
@@ -292,10 +296,10 @@ class _UserDetailsEditorScreenState
                 onPressed: _isChoosingPhoto ? null : _chooseProfilePhoto,
                 icon: _isChoosingPhoto
                     ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
                     : const Icon(Icons.add_a_photo_outlined),
                 label: Text(
                   _photoPath == null ? 'Add profile photo' : 'Change photo',
@@ -369,18 +373,18 @@ class _UserDetailsEditorScreenState
   }
 
   Widget _buildEntryStep(
-    ResumeEditorData data, {
-    required String type,
-    ResumeEditorSection? sectionOverride,
-    required String title,
-    required String addLabel,
-    required String emptyMessage,
-    required String entryTitleLabel,
-    required String entrySubtitleLabel,
-    bool showBullets = false,
-    bool showCurrentToggle = false,
-    bool showSmartPhrases = false,
-  }) {
+      ResumeEditorData data, {
+        required String type,
+        ResumeEditorSection? sectionOverride,
+        required String title,
+        required String addLabel,
+        required String emptyMessage,
+        required String entryTitleLabel,
+        required String entrySubtitleLabel,
+        bool showBullets = false,
+        bool showCurrentToggle = false,
+        bool showSmartPhrases = false,
+      }) {
     final sectionData = sectionOverride ?? data.sectionOf(type);
     if (sectionData == null) {
       return _MissingSection(title: title);
@@ -391,10 +395,10 @@ class _UserDetailsEditorScreenState
     }
     final educationWarnings = type == 'education'
         ? analyzeEducationGaps([
-            for (final item in sectionData.entries)
-              (_entryDrafts[item.entry.id] ?? _EntryDraft.fromEntry(item.entry))
-                  .toEntry(item.entry),
-          ])
+      for (final item in sectionData.entries)
+        (_entryDrafts[item.entry.id] ?? _EntryDraft.fromEntry(item.entry))
+            .toEntry(item.entry),
+    ])
         : const <EducationGapWarning>[];
 
     return Column(
@@ -416,7 +420,7 @@ class _UserDetailsEditorScreenState
             showCurrentToggle: showCurrentToggle,
             showSmartPhrases: showSmartPhrases,
             initialDraft:
-                _entryDrafts[item.entry.id] ??
+            _entryDrafts[item.entry.id] ??
                 _EntryDraft.fromEntry(item.entry),
             initialBulletDrafts: _bulletDrafts,
             onDraftChanged: (draft) {
@@ -591,19 +595,20 @@ class _UserDetailsEditorScreenState
                 ),
             ],
           ),
-          TextButton.icon(
-            key: const ValueKey('apply_recommended_links'),
-            onPressed: () => setState(() {
-              _linksExpanded = true;
-              _visibleLinkLabels.addAll(recommendation.linkLabels);
-            }),
-            icon: const Icon(Icons.add_link, size: 18),
-            label: const Text('Add these optional link fields'),
-          ),
+          if (!recommendation.linkLabels.every(_visibleLinkLabels.contains))
+            TextButton.icon(
+              key: const ValueKey('apply_recommended_links'),
+              onPressed: () => setState(() {
+                _linksExpanded = true;
+                _visibleLinkLabels.addAll(recommendation.linkLabels);
+              }),
+              icon: const Icon(Icons.add_link, size: 18),
+              label: const Text('Add these optional link fields'),
+            ),
           const SizedBox(height: 4),
           Text(
             'Smart Phrase priorities: '
-            '${recommendation.phrasePriorities.join(' · ')}',
+                '${recommendation.phrasePriorities.join(' · ')}',
             softWrap: true,
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
@@ -614,7 +619,7 @@ class _UserDetailsEditorScreenState
             onPressed: () => _applyRecommendedPhrase(data, recommendation),
             icon: const Icon(Icons.add_comment_outlined, size: 18),
             label: const Text(
-              'Insert a local starter phrase',
+              'Add starter bullet to Experience',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
@@ -642,9 +647,9 @@ class _UserDetailsEditorScreenState
   }
 
   Future<void> _applyRecommendedPhrase(
-    ResumeEditorData data,
-    RoleRecommendation recommendation,
-  ) async {
+      ResumeEditorData data,
+      RoleRecommendation recommendation,
+      ) async {
     try {
       final library = await ref.read(bulletLibraryRepositoryProvider.future);
       final prioritized = await library.search(
@@ -653,8 +658,8 @@ class _UserDetailsEditorScreenState
       );
       final options = prioritized.isEmpty
           ? await library.getByRoleCategory(
-              recommendation.phraseLibraryCategory,
-            )
+        recommendation.phraseLibraryCategory,
+      )
           : prioritized;
       if (options.isEmpty) {
         throw StateError(
@@ -668,8 +673,8 @@ class _UserDetailsEditorScreenState
       }
       final target = experience!.entries.isEmpty
           ? await ref
-                .read(resumeEditorProvider(widget.resumeId).notifier)
-                .addEntry(sectionId: sectionId, title: '')
+          .read(resumeEditorProvider(widget.resumeId).notifier)
+          .addEntry(sectionId: sectionId, title: '')
           : experience.entries.first.entry;
       final entryId = target.id;
       if (entryId == null) {
@@ -678,27 +683,36 @@ class _UserDetailsEditorScreenState
       await ref
           .read(resumeEditorProvider(widget.resumeId).notifier)
           .addBullet(entryId, options.first.content);
-      await _jumpToStep(2);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Starter bullet added to Experience.'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
     } catch (error) {
       _showError('Could not insert a recommended phrase: $error');
     }
   }
 
   Widget _inputField(
-    String label,
-    TextEditingController controller, {
-    required String key,
-    TextInputType? keyboardType,
-    int maxLines = 1,
-    ValueChanged<String>? onChanged,
-  }) {
+      String label,
+      TextEditingController controller, {
+        required String key,
+        TextInputType? keyboardType,
+        int maxLines = 1,
+        ValueChanged<String>? onChanged,
+      }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: TextField(
         key: ValueKey(key),
         controller: controller,
         keyboardType: keyboardType,
-        textCapitalization: keyboardType == TextInputType.emailAddress
+        textCapitalization:
+        keyboardType == TextInputType.emailAddress ||
+            keyboardType == TextInputType.url
             ? TextCapitalization.none
             : TextCapitalization.words,
         maxLines: maxLines,
@@ -953,14 +967,14 @@ class _UserDetailsEditorScreenState
     final customSections = _customSections(data);
     final section = _currentStep >= _baseStepNames.length
         ? (() {
-            final index = _currentStep - _baseStepNames.length;
-            return index < customSections.length ? customSections[index] : null;
-          })()
+      final index = _currentStep - _baseStepNames.length;
+      return index < customSections.length ? customSections[index] : null;
+    })()
         : data.sectionOf(switch (_currentStep) {
-            1 => 'education',
-            2 => 'experience',
-            _ => 'extras',
-          });
+      1 => 'education',
+      2 => 'experience',
+      _ => 'extras',
+    });
     if (section == null) {
       throw StateError('The current section could not be found.');
     }
@@ -968,9 +982,9 @@ class _UserDetailsEditorScreenState
   }
 
   Future<void> _saveSectionEntries(
-    ResumeEditorNotifier notifier,
-    ResumeEditorSection section,
-  ) async {
+      ResumeEditorNotifier notifier,
+      ResumeEditorSection section,
+      ) async {
     for (final item in section.entries) {
       final entryId = item.entry.id;
       if (entryId == null) {
@@ -1166,7 +1180,7 @@ class _SectionManagerDialogState extends ConsumerState<_SectionManagerDialog> {
                       ),
                       subtitle: Text(
                         '${isCustom ? 'Custom' : 'Built-in'} · '
-                        '${item.entries.length} entries',
+                            '${item.entries.length} entries',
                         style: const TextStyle(
                           color: AppColors.secondaryText,
                           fontSize: 11,
@@ -1181,27 +1195,27 @@ class _SectionManagerDialogState extends ConsumerState<_SectionManagerDialog> {
                       ),
                       trailing: isCustom
                           ? Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  key: ValueKey('rename-section-$id'),
-                                  tooltip: 'Rename ${section.title}',
-                                  onPressed: () =>
-                                      _renameSection(id!, section.title),
-                                  icon: const Icon(Icons.edit_outlined),
-                                ),
-                                IconButton(
-                                  key: ValueKey('delete-section-$id'),
-                                  tooltip: item.entries.isEmpty
-                                      ? 'Delete ${section.title}'
-                                      : 'Remove entries before deleting',
-                                  onPressed: item.entries.isEmpty
-                                      ? () => _deleteSection(id!)
-                                      : null,
-                                  icon: const Icon(Icons.delete_outline),
-                                ),
-                              ],
-                            )
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            key: ValueKey('rename-section-$id'),
+                            tooltip: 'Rename ${section.title}',
+                            onPressed: () =>
+                                _renameSection(id!, section.title),
+                            icon: const Icon(Icons.edit_outlined),
+                          ),
+                          IconButton(
+                            key: ValueKey('delete-section-$id'),
+                            tooltip: item.entries.isEmpty
+                                ? 'Delete ${section.title}'
+                                : 'Remove entries before deleting',
+                            onPressed: item.entries.isEmpty
+                                ? () => _deleteSection(id!)
+                                : null,
+                            icon: const Icon(Icons.delete_outline),
+                          ),
+                        ],
+                      )
                           : null,
                     );
                   },
@@ -1641,7 +1655,7 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
             children: [
               Expanded(
                 child: _entryField(
-                  'Start date',
+                  'Start',
                   _startDateController,
                   field: 'startDate',
                   entryId: entryId,
@@ -1651,7 +1665,7 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
               const SizedBox(width: 10),
               Expanded(
                 child: _entryField(
-                  'End date',
+                  'End',
                   _endDateController,
                   field: 'endDate',
                   entryId: entryId,
@@ -1715,13 +1729,13 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
   }
 
   Widget _entryField(
-    String label,
-    TextEditingController controller, {
-    required String field,
-    required int? entryId,
-    String? hint,
-    bool enabled = true,
-  }) {
+      String label,
+      TextEditingController controller, {
+        required String field,
+        required int? entryId,
+        String? hint,
+        bool enabled = true,
+      }) {
     final isDate = field == 'startDate' || field == 'endDate';
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -1738,7 +1752,7 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
           errorText: field == 'endDate' ? _dateOrderError : null,
           helperText: field == 'endDate'
               ? _dateOrderInfo ??
-                    'Choose the same month or a later month than the start date.'
+              'Same or later month.'
               : null,
           suffixIcon: isDate
               ? const Icon(Icons.calendar_today_outlined, size: 18)
@@ -1753,12 +1767,23 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
     if (field == 'endDate' && _isCurrent) {
       return;
     }
-    final initialDate = _parseStoredDate(controller.text) ?? DateTime.now();
+    final startDate = field == 'endDate'
+        ? _parseStoredDate(_startDateController.text)
+        : null;
+    final maxDate = DateTime(2100);
+    final rawMinDate = startDate != null
+        ? DateTime(startDate.year, startDate.month, 1)
+        : DateTime(1950);
+    final minDate = rawMinDate.isAfter(maxDate) ? maxDate : rawMinDate;
+    final rawInitial = _parseStoredDate(controller.text) ?? DateTime.now();
+    final initialDate = rawInitial.isBefore(minDate)
+        ? minDate
+        : (rawInitial.isAfter(maxDate) ? maxDate : rawInitial);
     final selectedDate = await showDatePicker(
       context: context,
       initialDate: initialDate,
-      firstDate: DateTime(1950),
-      lastDate: DateTime(2100),
+      firstDate: minDate,
+      lastDate: maxDate,
       helpText: field == 'startDate' ? 'Select start date' : 'Select end date',
       initialEntryMode: DatePickerEntryMode.calendar,
       builder: (context, child) => Theme(
@@ -1779,12 +1804,12 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
             headerBackgroundColor: AppColors.raisedSurface,
             headerForegroundColor: AppColors.primaryText,
             dayBackgroundColor: WidgetStateProperty.resolveWith(
-              (states) => states.contains(WidgetState.selected)
+                  (states) => states.contains(WidgetState.selected)
                   ? AppColors.primary
                   : Colors.transparent,
             ),
             dayForegroundColor: WidgetStateProperty.resolveWith(
-              (states) => states.contains(WidgetState.selected)
+                  (states) => states.contains(WidgetState.selected)
                   ? AppColors.background
                   : AppColors.primaryText,
             ),
@@ -1800,9 +1825,13 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
     }
     if (field == 'endDate') {
       final startDate = _parseStoredDate(_startDateController.text);
-      if (startDate != null && selectedDate.isBefore(startDate)) {
+      if (startDate != null &&
+          DateTime(
+            selectedDate.year,
+            selectedDate.month,
+          ).isBefore(DateTime(startDate.year, startDate.month))) {
         setState(() {
-          _dateOrderError = 'End date cannot be before the start date.';
+          _dateOrderError = 'End date cannot be before start date.';
           _dateOrderInfo = null;
         });
         return;
@@ -1811,15 +1840,18 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
     final previousEndDate = _parseStoredDate(_endDateController.text);
     setState(() {
       controller.text =
-          '${_monthNames[selectedDate.month - 1]} ${selectedDate.year}';
+      '${_monthNames[selectedDate.month - 1]} ${selectedDate.year}';
       _dateOrderError = null;
       _dateOrderInfo = null;
       if (field == 'startDate' &&
           previousEndDate != null &&
-          previousEndDate.isBefore(selectedDate)) {
+          DateTime(
+            previousEndDate.year,
+            previousEndDate.month,
+          ).isBefore(DateTime(selectedDate.year, selectedDate.month))) {
         _endDateController.clear();
         _dateOrderInfo =
-            'End date cleared because it was before the new start date.';
+        'End date cleared because it was before the new start date.';
       }
     });
     _emitDraft();
@@ -1832,7 +1864,7 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
     }
     final controller = _bulletControllers.putIfAbsent(
       id,
-      () => TextEditingController(
+          () => TextEditingController(
         text: widget.initialBulletDrafts[id] ?? bullet.content,
       ),
     );
@@ -1848,7 +1880,7 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
                   key: ValueKey('bullet-field-$id'),
                   controller: controller,
                   minLines: 1,
-                  maxLines: 3,
+                  maxLines: null,
                   decoration: const InputDecoration(
                     hintText: 'Describe the impact',
                   ),
@@ -1921,10 +1953,10 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
   }
 
   void _applyRewrite(
-    int bulletId,
-    TextEditingController controller,
-    BulletRewritePreset preset,
-  ) {
+      int bulletId,
+      TextEditingController controller,
+      BulletRewritePreset preset,
+      ) {
     final rewritten = rewriteBullet(controller.text, preset);
     controller.value = TextEditingValue(
       text: rewritten,
@@ -1944,7 +1976,7 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
               key: ValueKey('new-bullet-$entryId'),
               controller: _newBulletController,
               minLines: 1,
-              maxLines: 3,
+              maxLines: null,
               decoration: const InputDecoration(hintText: 'Add a bullet'),
               onSubmitted: (_) => _submitBullet(entryId),
             ),
@@ -2003,8 +2035,13 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
     }
     final startDate = _parseStoredDate(_startDateController.text);
     final endDate = _parseStoredDate(_endDateController.text);
-    return startDate != null && endDate != null && endDate.isBefore(startDate)
-        ? 'End date cannot be before the start date.'
+    return startDate != null &&
+        endDate != null &&
+        DateTime(
+          endDate.year,
+          endDate.month,
+        ).isBefore(DateTime(startDate.year, startDate.month))
+        ? 'End date cannot be before start date.'
         : null;
   }
 
@@ -2087,7 +2124,10 @@ class _EntryDraft {
     if (start == null || end == null) {
       return true;
     }
-    return !end.isBefore(start);
+    return !DateTime(
+      end.year,
+      end.month,
+    ).isBefore(DateTime(start.year, start.month));
   }
 
   Entry toEntry(Entry original) {
@@ -2135,13 +2175,13 @@ class _EditorBottomBar extends StatelessWidget {
                 onPressed: isSaving ? null : onContinue,
                 child: isSaving
                     ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: AppColors.background,
-                        ),
-                      )
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppColors.background,
+                  ),
+                )
                     : const Text('Save and continue'),
               ),
             ),
