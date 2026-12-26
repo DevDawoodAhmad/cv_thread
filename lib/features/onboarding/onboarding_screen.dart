@@ -4,7 +4,9 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 
 class OnboardingScreen extends StatefulWidget {
-  const OnboardingScreen({super.key});
+  const OnboardingScreen({this.onFinished, super.key});
+
+  final VoidCallback? onFinished;
 
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
@@ -13,22 +15,22 @@ class OnboardingScreen extends StatefulWidget {
 class _OnboardingScreenState extends State<OnboardingScreen> {
   static const _slides = [
     (
-      title: 'Your story,\nbeautifully written.',
-      description:
-          'Build a professional CV in minutes with clear, guided steps.',
-      icon: Icons.description_outlined,
+    title: 'Your story,\nbeautifully written.',
+    description:
+    'Build a professional CV in minutes with clear, guided steps.',
+    icon: Icons.description_outlined,
     ),
     (
-      title: 'Smart help,\nthat works offline.',
-      description:
-          'Use curated resume phrases and a practical ATS checklist. No account or AI subscription needed.',
-      icon: Icons.auto_awesome_outlined,
+    title: 'Smart help,\nthat works offline.',
+    description:
+    'Use curated resume phrases and a practical ATS checklist. No account or AI subscription needed.',
+    icon: Icons.auto_awesome_outlined,
     ),
     (
-      title: 'Ready to share,\nyour way.',
-      description:
-          'Preview your CV and export selectable-text PDF or editable Word documents.',
-      icon: Icons.ios_share_rounded,
+    title: 'Ready to share,\nyour way.',
+    description:
+    'Preview your CV and export selectable-text PDF or editable Word documents.',
+    icon: Icons.ios_share_rounded,
     ),
   ];
 
@@ -42,6 +44,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   void _openHome() {
+    widget.onFinished?.call();
     Navigator.of(context).pushReplacementNamed('/home');
   }
 
@@ -105,10 +108,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                 textAlign: TextAlign.center,
                                 style: Theme.of(context).textTheme.headlineSmall
                                     ?.copyWith(
-                                      color: AppColors.primaryText,
-                                      fontWeight: FontWeight.w700,
-                                      height: 1.15,
-                                    ),
+                                  color: AppColors.primaryText,
+                                  fontWeight: FontWeight.w700,
+                                  height: 1.15,
+                                ),
                               ),
                               const SizedBox(height: 12),
                               Text(
@@ -116,9 +119,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                 textAlign: TextAlign.center,
                                 style: Theme.of(context).textTheme.bodyMedium
                                     ?.copyWith(
-                                      color: AppColors.secondaryText,
-                                      height: 1.5,
-                                    ),
+                                  color: AppColors.secondaryText,
+                                  height: 1.5,
+                                ),
                               ),
                             ],
                           ),
@@ -191,28 +194,28 @@ class _SlideArtwork extends StatelessWidget {
       child: index == 0
           ? const _ResumePreviewArtwork()
           : DecoratedBox(
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Center(
-                child: Container(
-                  width: 76,
-                  height: 76,
-                  decoration: BoxDecoration(
-                    color: index == 1
-                        ? const Color(0x33FF7A66)
-                        : const Color(0x332DD4BF),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    icon,
-                    color: index == 1 ? AppColors.aiAccent : AppColors.primary,
-                    size: 38,
-                  ),
-                ),
-              ),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Center(
+          child: Container(
+            width: 76,
+            height: 76,
+            decoration: BoxDecoration(
+              color: index == 1
+                  ? const Color(0x33FF7A66)
+                  : const Color(0x332DD4BF),
+              shape: BoxShape.circle,
             ),
+            child: Icon(
+              icon,
+              color: index == 1 ? AppColors.aiAccent : AppColors.primary,
+              size: 38,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

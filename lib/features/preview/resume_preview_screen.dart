@@ -34,6 +34,7 @@ class _ResumePreviewScreenState extends ConsumerState<ResumePreviewScreen> {
   _PreviewCustomization _activePanel = _PreviewCustomization.color;
   double _textScale = 1;
   bool _isUpdatingStyle = false;
+  bool _showControls = true;
 
   @override
   Widget build(BuildContext context) {
@@ -47,6 +48,12 @@ class _ResumePreviewScreenState extends ConsumerState<ResumePreviewScreen> {
         backgroundColor: AppColors.background,
         surfaceTintColor: Colors.transparent,
         actions: [
+          IconButton(
+            key: const ValueKey('toggle_preview_controls'),
+            tooltip: _showControls ? 'Hide controls' : 'Show controls',
+            onPressed: () => setState(() => _showControls = !_showControls),
+            icon: Icon(_showControls ? Icons.fullscreen : Icons.tune),
+          ),
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: TextButton(
@@ -54,11 +61,14 @@ class _ResumePreviewScreenState extends ConsumerState<ResumePreviewScreen> {
               onPressed: data == null
                   ? null
                   : () => Navigator.of(context).push<void>(
-                      MaterialPageRoute(
-                        builder: (context) =>
-                            ExportResumeScreen(resumeId: widget.resumeId),
+                MaterialPageRoute(
+                  builder: (context) =>
+                      ExportResumeScreen(
+                        resumeId: widget.resumeId,
+                        textScale: _textScale,
                       ),
-                    ),
+                ),
+              ),
               style: TextButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: AppColors.background,
@@ -117,32 +127,32 @@ class _ResumePreviewScreenState extends ConsumerState<ResumePreviewScreen> {
           ),
         ),
       ),
-      bottomNavigationBar: data == null
+      bottomNavigationBar: data == null || !_showControls
           ? null
           : Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TemplateSelectorStrip(
-                  selectedTemplateId: data.resume.templateId,
-                  accentColor: _parseAccentColor(data.resume.accentColor),
-                  onSelected: (value) => _updateStyle(templateId: value),
-                ),
-                _StyleCustomizationPanel(
-                  data: data,
-                  activePanel: _activePanel,
-                  textScale: _textScale,
-                  isUpdatingStyle: _isUpdatingStyle,
-                  onPanelSelected: (panel) =>
-                      setState(() => _activePanel = panel),
-                  onTextScaleChanged: (scale) =>
-                      setState(() => _textScale = scale),
-                  onAccentSelected: (value) => _updateStyle(accentColor: value),
-                  onHeadingFontSelected: (value) =>
-                      _updateStyle(headingFont: value),
-                  onBodyFontSelected: (value) => _updateStyle(bodyFont: value),
-                ),
-              ],
-            ),
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TemplateSelectorStrip(
+            selectedTemplateId: data.resume.templateId,
+            accentColor: _parseAccentColor(data.resume.accentColor),
+            onSelected: (value) => _updateStyle(templateId: value),
+          ),
+          _StyleCustomizationPanel(
+            data: data,
+            activePanel: _activePanel,
+            textScale: _textScale,
+            isUpdatingStyle: _isUpdatingStyle,
+            onPanelSelected: (panel) =>
+                setState(() => _activePanel = panel),
+            onTextScaleChanged: (scale) =>
+                setState(() => _textScale = scale),
+            onAccentSelected: (value) => _updateStyle(accentColor: value),
+            onHeadingFontSelected: (value) =>
+                _updateStyle(headingFont: value),
+            onBodyFontSelected: (value) => _updateStyle(bodyFont: value),
+          ),
+        ],
+      ),
     );
   }
 
@@ -160,11 +170,11 @@ class _ResumePreviewScreenState extends ConsumerState<ResumePreviewScreen> {
       await ref
           .read(resumeEditorProvider(widget.resumeId).notifier)
           .updateResumeStyle(
-            templateId: templateId,
-            accentColor: accentColor,
-            headingFont: headingFont,
-            bodyFont: bodyFont,
-          );
+        templateId: templateId,
+        accentColor: accentColor,
+        headingFont: headingFont,
+        bodyFont: bodyFont,
+      );
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(
@@ -316,10 +326,10 @@ class _ColorOptions extends StatelessWidget {
                   ),
                   child: selectedColor.toUpperCase() == option.value
                       ? const Icon(
-                          Icons.check,
-                          size: 18,
-                          color: AppColors.background,
-                        )
+                    Icons.check,
+                    size: 18,
+                    color: AppColors.background,
+                  )
                       : null,
                 ),
               ),

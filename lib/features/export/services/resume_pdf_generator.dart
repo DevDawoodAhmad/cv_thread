@@ -15,10 +15,18 @@ import '../../../features/editor/services/local_photo_store.dart';
 import '../../../features/templates/template_catalog.dart';
 
 class ResumePdfGenerator {
-  const ResumePdfGenerator();
+  const ResumePdfGenerator({this.useBundledFonts = true});
+
+  /// Tests turn this off to read the PDF text: embedded fonts store glyph
+  /// numbers, while the built-in fonts store plain characters.
+  final bool useBundledFonts;
 
   static const double _sidebarColumnWidth = 172;
   static const double _sidebarOuterWidth = 200;
+
+  // Both are set immediately before the synchronous page layout.
+  static double _scale = 1;
+  static bool _unicodeFonts = false;
 
   static String sanitizeFilename(String title) {
     var withoutExtension = title.trim();
@@ -48,7 +56,10 @@ class ResumePdfGenerator {
     return filename.length > 80 ? filename.substring(0, 80) : filename;
   }
 
-  Future<Uint8List> buildPdf(ResumeEditorData document) async {
+  Future<Uint8List> buildPdf(
+      ResumeEditorData document, {
+        double textScale = 1,
+      }) async {
     final output = document.forOutput;
     final personal = output.sectionOf('personal');
     final personalEntry = personal == null || personal.entries.isEmpty
@@ -64,7 +75,7 @@ class ResumePdfGenerator {
         : null;
 
     final pdf = pw.Document(
-      title: _safePdfText(output.resume.title),
+      title: output.resume.title,
       author: AppConfig.appName,
     );
 
@@ -108,6 +119,11 @@ class ResumePdfGenerator {
           : null,
     );
 
+    _scale = textScale;
+    _unicodeFonts = bodyFont is pw.TtfFont &&
+        bodyBold is pw.TtfFont &&
+        headingFont is pw.TtfFont;
+
     pdf.addPage(
       pw.MultiPage(
         pageTheme: pageTheme,
@@ -117,7 +133,7 @@ class ResumePdfGenerator {
             'Page ${context.pageNumber}',
             style: pw.TextStyle(
               font: bodyFont,
-              fontSize: 7.5,
+              fontSize: 7.5 * _scale,
               color: PdfColors.grey600,
             ),
           ),
@@ -199,7 +215,7 @@ class ResumePdfGenerator {
         _safePdfText(name.isEmpty ? document.resume.title : name),
         style: pw.TextStyle(
           font: headingFont,
-          fontSize: 17,
+          fontSize: 17 * _scale,
           color: sidebarFg,
         ),
       ),
@@ -209,7 +225,7 @@ class ResumePdfGenerator {
           _safePdfText(headline),
           style: pw.TextStyle(
             font: bodyBold,
-            fontSize: 9,
+            fontSize: 9 * _scale,
             color: isSplitSidebar ? sidebarMuted : _readableAccent(accent),
           ),
         ),
@@ -223,7 +239,7 @@ class ResumePdfGenerator {
               _safePdfText(contact),
               style: pw.TextStyle(
                 font: bodyFont,
-                fontSize: 7.5,
+                fontSize: 7.5 * _scale,
                 color: sidebarMuted,
                 lineSpacing: 1.4,
               ),
@@ -236,7 +252,7 @@ class ResumePdfGenerator {
           _safePdfText(summary),
           style: pw.TextStyle(
             font: bodyFont,
-            fontSize: 8,
+            fontSize: 8 * _scale,
             color: sidebarMuted,
             lineSpacing: 1.8,
           ),
@@ -248,7 +264,7 @@ class ResumePdfGenerator {
           _safePdfText(skillsSection!.section.title.toUpperCase()),
           style: pw.TextStyle(
             font: headingFont,
-            fontSize: 9.5,
+            fontSize: 9.5 * _scale,
             color: sidebarFg,
           ),
         ),
@@ -265,7 +281,7 @@ class ResumePdfGenerator {
               '-  ${_safePdfText(skill)}',
               style: pw.TextStyle(
                 font: bodyFont,
-                fontSize: 8,
+                fontSize: 8 * _scale,
                 color: sidebarMuted,
               ),
             ),
@@ -496,7 +512,7 @@ class ResumePdfGenerator {
                   textAlign: pw.TextAlign.center,
                   style: pw.TextStyle(
                     font: headingFont,
-                    fontSize: 22,
+                    fontSize: 22 * _scale,
                     color: PdfColor.fromInt(0xFF1C2423),
                   ),
                 ),
@@ -507,7 +523,7 @@ class ResumePdfGenerator {
                     textAlign: pw.TextAlign.center,
                     style: pw.TextStyle(
                       font: bodyFont,
-                      fontSize: 10.5,
+                      fontSize: 10.5 * _scale,
                       color: _readableAccent(accent),
                     ),
                   ),
@@ -519,7 +535,7 @@ class ResumePdfGenerator {
                     textAlign: pw.TextAlign.center,
                     style: pw.TextStyle(
                       font: bodyFont,
-                      fontSize: 8.5,
+                      fontSize: 8.5 * _scale,
                       color: PdfColor.fromInt(0xFF414B49),
                     ),
                   ),
@@ -533,7 +549,7 @@ class ResumePdfGenerator {
               _safePdfText(summary),
               style: pw.TextStyle(
                 font: bodyFont,
-                fontSize: 9,
+                fontSize: 9 * _scale,
                 color: PdfColor.fromInt(0xFF36403E),
                 lineSpacing: 2,
               ),
@@ -561,7 +577,7 @@ class ResumePdfGenerator {
           textAlign: isClassic ? pw.TextAlign.center : pw.TextAlign.left,
           style: pw.TextStyle(
             font: headingFont,
-            fontSize: 22,
+            fontSize: 22 * _scale,
             color: bannerFg,
           ),
         ),
@@ -572,7 +588,7 @@ class ResumePdfGenerator {
             textAlign: isClassic ? pw.TextAlign.center : pw.TextAlign.left,
             style: pw.TextStyle(
               font: bodyFont,
-              fontSize: 10.5,
+              fontSize: 10.5 * _scale,
               color: isPhotoHeader ? bannerFg : _readableAccent(accent),
             ),
           ),
@@ -584,7 +600,7 @@ class ResumePdfGenerator {
             textAlign: isClassic ? pw.TextAlign.center : pw.TextAlign.left,
             style: pw.TextStyle(
               font: bodyFont,
-              fontSize: 8.5,
+              fontSize: 8.5 * _scale,
               color: bannerMuted,
             ),
           ),
@@ -626,7 +642,7 @@ class ResumePdfGenerator {
         _safePdfText(summary),
         style: pw.TextStyle(
           font: bodyFont,
-          fontSize: 9,
+          fontSize: 9 * _scale,
           color: PdfColor.fromInt(0xFF36403E),
           lineSpacing: 2,
         ),
@@ -737,7 +753,7 @@ class ResumePdfGenerator {
             _safePdfText(title.toUpperCase()),
             style: pw.TextStyle(
               font: headingFont,
-              fontSize: 10.5,
+              fontSize: 10.5 * _scale,
               color: PdfColor.fromInt(0xFF202927),
             ),
           ),
@@ -796,7 +812,7 @@ class ResumePdfGenerator {
                     textAlign: pw.TextAlign.right,
                     style: pw.TextStyle(
                       font: bodyFont,
-                      fontSize: 8,
+                      fontSize: 8 * _scale,
                       color: PdfColors.grey700,
                     ),
                   ),
@@ -811,7 +827,7 @@ class ResumePdfGenerator {
               _safePdfText(subtitle),
               style: pw.TextStyle(
                 font: bodyFont,
-                fontSize: 8.5,
+                fontSize: 8.5 * _scale,
                 color: PdfColors.grey700,
               ),
             ),
@@ -823,7 +839,7 @@ class ResumePdfGenerator {
               '-  ${_safePdfText(bullet.content)}',
               style: pw.TextStyle(
                 font: bodyFont,
-                fontSize: 8.5,
+                fontSize: 8.5 * _scale,
                 lineSpacing: minimal ? 2 : 1.2,
                 color: PdfColors.grey800,
               ),
@@ -898,6 +914,9 @@ class ResumePdfGenerator {
   }
 
   Future<pw.Font?> _loadBundledFont(String family, {required bool bold}) async {
+    if (!useBundledFonts) {
+      return null;
+    }
     final asset = switch (family) {
       'Plus Jakarta Sans' =>
       bold
@@ -942,6 +961,9 @@ class ResumePdfGenerator {
   }
 
   String _safePdfText(String text) {
+    if (_unicodeFonts) {
+      return text.replaceAll(RegExp(r'[\x00-\x09\x0B-\x1F]'), ' ');
+    }
     final output = StringBuffer();
     for (final rune in text.runes) {
       switch (rune) {

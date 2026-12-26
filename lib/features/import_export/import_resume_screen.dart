@@ -1,3 +1,4 @@
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -52,6 +53,13 @@ class _ImportResumeScreenState extends ConsumerState<ImportResumeScreen> {
               style: TextStyle(color: AppColors.secondaryText, height: 1.4),
             ),
             const SizedBox(height: 16),
+            OutlinedButton.icon(
+              key: const ValueKey('resume_import_pick_file'),
+              onPressed: _isImporting ? null : _pickFile,
+              icon: const Icon(Icons.folder_open_outlined),
+              label: const Text('Choose a .json or .txt file'),
+            ),
+            const SizedBox(height: 12),
             TextField(
               key: const ValueKey('resume_import_input'),
               controller: _inputController,
@@ -62,7 +70,7 @@ class _ImportResumeScreenState extends ConsumerState<ImportResumeScreen> {
               decoration: const InputDecoration(
                 labelText: 'Resume JSON or text',
                 hintText:
-                    'Name: Alex Doe\n\nExperience\nMobile Engineer | Example Co\n- Built offline-first apps',
+                'Name: Alex Doe\n\nExperience\nMobile Engineer | Example Co\n- Built offline-first apps',
                 alignLabelWithHint: true,
               ),
               onChanged: (_) {
@@ -92,13 +100,13 @@ class _ImportResumeScreenState extends ConsumerState<ImportResumeScreen> {
               onPressed: _isImporting ? null : _import,
               icon: _isImporting
                   ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: AppColors.background,
-                      ),
-                    )
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppColors.background,
+                ),
+              )
                   : const Icon(Icons.download_outlined),
               label: Text(_isImporting ? 'Importing…' : 'Import as new draft'),
             ),
@@ -106,6 +114,35 @@ class _ImportResumeScreenState extends ConsumerState<ImportResumeScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _pickFile() async {
+    try {
+      final file = await openFile(
+        acceptedTypeGroups: const [
+          XTypeGroup(
+            label: 'Resume',
+            extensions: ['json', 'txt'],
+            mimeTypes: ['application/json', 'text/plain'],
+            uniformTypeIdentifiers: ['public.json', 'public.plain-text'],
+          ),
+        ],
+      );
+      if (file == null) {
+        return;
+      }
+      final text = await file.readAsString();
+      if (mounted) {
+        setState(() {
+          _inputController.text = text;
+          _error = null;
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = 'Could not read that file: $error');
+      }
+    }
   }
 
   Future<void> _import() async {

@@ -27,9 +27,9 @@ class ResumeDocxGenerator {
     final personalEntry = personalItem?.entry;
     final photoPath = personalEntry?.photoPath;
     final photoBytes =
-        personalEntry?.includePhoto == true &&
-            cvTemplateSupportsPhoto(output.resume.templateId) &&
-            photoPath?.trim().isNotEmpty == true
+    personalEntry?.includePhoto == true &&
+        cvTemplateSupportsPhoto(output.resume.templateId) &&
+        photoPath?.trim().isNotEmpty == true
         ? await LocalPhotoStore.read(photoPath!)
         : null;
     final photoExtension = photoPath == null
@@ -102,7 +102,7 @@ class ResumeDocxGenerator {
           section.entries.isEmpty ||
           (section.section.type.toLowerCase() == 'skills' &&
               section.entries.every(
-                (item) => item.entry.title.trim().isEmpty,
+                    (item) => item.entry.title.trim().isEmpty,
               ))) {
         continue;
       }
@@ -139,7 +139,7 @@ class ResumeDocxGenerator {
               bold: true,
               fontSize: 22,
               leftRule:
-                  templateId == 'timeline' || templateId == 'split_sidebar',
+              templateId == 'timeline' || templateId == 'split_sidebar',
               accent: accent,
             ),
           );
@@ -220,7 +220,7 @@ class ResumeDocxGenerator {
             'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '
             'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
             'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">'
-            '<w:body>${paragraphs.join()}'
+            '<w:body>${_withFont(paragraphs.join(), output.resume.bodyFont)}'
             '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>'
             '<w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/>'
             '</w:sectPr></w:body></w:document>',
@@ -229,14 +229,22 @@ class ResumeDocxGenerator {
     return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
   }
 
+  String _withFont(String xml, String family) {
+    final name = _escapeXml(family).replaceAll('"', '');
+    return xml.replaceAll(
+      '<w:rPr>',
+      '<w:rPr><w:rFonts w:ascii="$name" w:hAnsi="$name" w:cs="$name"/>',
+    );
+  }
+
   String _skillsTable(List<String> skills) {
     final rows = <String>[];
     for (var index = 0; index < skills.length; index += 2) {
       rows.add(
         '<w:tr>'
-        '${_skillCell(skills[index])}'
-        '${_skillCell(index + 1 < skills.length ? skills[index + 1] : '')}'
-        '</w:tr>',
+            '${_skillCell(skills[index])}'
+            '${_skillCell(index + 1 < skills.length ? skills[index + 1] : '')}'
+            '</w:tr>',
       );
     }
     return '<w:tbl>'
@@ -255,16 +263,16 @@ class ResumeDocxGenerator {
   }
 
   String _paragraph(
-    String text, {
-    bool bold = false,
-    required int fontSize,
-    String? color,
-    String? alignment,
-    bool bottomRule = false,
-    String? shading,
-    bool leftRule = false,
-    String accent = '2DD4BF',
-  }) {
+      String text, {
+        bool bold = false,
+        required int fontSize,
+        String? color,
+        String? alignment,
+        bool bottomRule = false,
+        String? shading,
+        bool leftRule = false,
+        String accent = '2DD4BF',
+      }) {
     final formatting = StringBuffer()
       ..write('<w:rPr><w:sz w:val="$fontSize"/>');
     if (bold) {
@@ -344,8 +352,8 @@ class ResumeDocxGenerator {
   String _escapeXml(String value) {
     final safeText = String.fromCharCodes(
       value.runes.where(
-        (rune) =>
-            rune == 0x9 ||
+            (rune) =>
+        rune == 0x9 ||
             rune == 0xA ||
             rune == 0xD ||
             (rune >= 0x20 && rune <= 0xD7FF ||

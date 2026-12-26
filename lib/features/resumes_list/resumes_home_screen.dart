@@ -89,12 +89,12 @@ class _ResumesHomeScreenState extends ConsumerState<ResumesHomeScreen> {
               data: (items) => items.isEmpty
                   ? _EmptyState(onCreate: _createResume)
                   : _ResumeList(
-                      resumes: items,
-                      onTap: _openEditor,
-                      onRename: _renameResume,
-                      onDuplicate: _duplicateResume,
-                      onDelete: _confirmDelete,
-                    ),
+                resumes: items,
+                onTap: _openEditor,
+                onRename: _renameResume,
+                onDuplicate: _duplicateResume,
+                onDelete: _confirmDelete,
+              ),
             ),
           ],
         ),
@@ -592,16 +592,16 @@ class _ResumeList extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: Theme.of(context).textTheme.titleMedium
                                   ?.copyWith(
-                                    color: AppColors.primaryText,
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                                color: AppColors.primaryText,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                             const SizedBox(height: 6),
                             _TemplateTag(templateId: resume.templateId),
                             const SizedBox(height: 6),
                             Text(
                               _formatUpdatedAt(resume.updatedAt),
-                              maxLines: 1,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(color: AppColors.secondaryText),
