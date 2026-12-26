@@ -6,6 +6,7 @@ import '../../core/theme/cv_typography.dart';
 import '../../domain/models/bullet.dart';
 import '../../domain/models/entry.dart';
 import '../../domain/models/resume.dart';
+import '../../domain/models/resume_layout.dart';
 import '../../domain/models/resume_editor_data.dart';
 import '../../domain/models/section.dart';
 import '../editor/services/local_photo_store.dart';
@@ -47,7 +48,7 @@ class ResumeJsonCodec {
           if (bytes == null || bytes.isEmpty || bytes.length > _maxPhotoBytes) {
             throw const FormatException(
               'A profile photo could not be included in this backup. '
-              'Remove or reselect the photo, then try again.',
+                  'Remove or reselect the photo, then try again.',
             );
           }
           final extension = path.extension(photoPath).toLowerCase();
@@ -82,6 +83,7 @@ class ResumeJsonCodec {
         'body_font': data.resume.bodyFont,
         'updated_at': data.resume.updatedAt,
         'created_at': data.resume.createdAt,
+        'layout_settings': data.resume.layout.encode(),
       },
       'sections': sections,
     });
@@ -131,13 +133,16 @@ class ResumeJsonCodec {
       templateId: _optionalString(resumeMap, 'template_id') ?? 'modern',
       accentColor: _optionalString(resumeMap, 'accent_color') ?? '#0E9488',
       headingFont:
-          _optionalString(resumeMap, 'heading_font') ??
+      _optionalString(resumeMap, 'heading_font') ??
           CvTypography.defaultHeadingFamily,
       bodyFont:
-          _optionalString(resumeMap, 'body_font') ??
+      _optionalString(resumeMap, 'body_font') ??
           CvTypography.defaultBodyFamily,
       updatedAt: _optionalString(resumeMap, 'updated_at') ?? now,
       createdAt: _optionalString(resumeMap, 'created_at') ?? now,
+      layout: ResumeLayout.decode(
+        _optionalString(resumeMap, 'layout_settings'),
+      ),
     );
     final sectionMaps = _list(root['sections'], 'sections');
     if (sectionMaps.length > _maxSections) {
@@ -148,9 +153,9 @@ class ResumeJsonCodec {
     var bulletCount = 0;
     final sections = <ResumeEditorSection>[];
     for (
-      var sectionIndex = 0;
-      sectionIndex < sectionMaps.length;
-      sectionIndex++
+    var sectionIndex = 0;
+    sectionIndex < sectionMaps.length;
+    sectionIndex++
     ) {
       final sectionMap = _object(
         sectionMaps[sectionIndex],
@@ -210,9 +215,9 @@ class ResumeJsonCodec {
         }
         final bullets = <Bullet>[];
         for (
-          var bulletIndex = 0;
-          bulletIndex < bulletsRaw.length;
-          bulletIndex++
+        var bulletIndex = 0;
+        bulletIndex < bulletsRaw.length;
+        bulletIndex++
         ) {
           final bulletMap = _object(
             bulletsRaw[bulletIndex],
@@ -288,7 +293,7 @@ class ResumeJsonCodec {
               ),
               photoPath: photoPath,
               includePhoto:
-                  photoPath != null &&
+              photoPath != null &&
                   _boolean(
                     entryMap['include_photo'],
                     '$location.include_photo',
@@ -374,7 +379,7 @@ class ResumeJsonCodec {
           final key = heading.$2.toLowerCase();
           customSections.putIfAbsent(
             key,
-            () => _PlainSection('custom', heading.$2),
+                () => _PlainSection('custom', heading.$2),
           );
           currentSection = 'custom:$key';
         } else {
@@ -478,9 +483,9 @@ class ResumeJsonCodec {
             ),
             entries: [
               for (
-                var entryIndex = 0;
-                entryIndex < allSections[index].entries.length;
-                entryIndex++
+              var entryIndex = 0;
+              entryIndex < allSections[index].entries.length;
+              entryIndex++
               )
                 ResumeEditorEntry(
                   entry: Entry(
@@ -493,10 +498,10 @@ class ResumeJsonCodec {
                   ),
                   bullets: [
                     for (
-                      var bulletIndex = 0;
-                      bulletIndex <
-                          allSections[index].entries[entryIndex].bullets.length;
-                      bulletIndex++
+                    var bulletIndex = 0;
+                    bulletIndex <
+                        allSections[index].entries[entryIndex].bullets.length;
+                    bulletIndex++
                     )
                       Bullet(
                         entryId: 0,
@@ -599,10 +604,10 @@ class ResumeJsonCodec {
   }
 
   String? _nullableString(
-    Map<String, Object?> map,
-    String key,
-    String location,
-  ) {
+      Map<String, Object?> map,
+      String key,
+      String location,
+      ) {
     final value = map[key];
     if (value == null) {
       return null;
@@ -637,9 +642,9 @@ class ResumeJsonCodec {
       .split(RegExp(r'\s+'))
       .map(
         (word) => word.isEmpty
-            ? word
-            : '${word[0].toUpperCase()}${word.substring(1)}',
-      )
+        ? word
+        : '${word[0].toUpperCase()}${word.substring(1)}',
+  )
       .join(' ');
 }
 
@@ -653,7 +658,7 @@ class _PlainSection {
 
 class _PlainEntry {
   _PlainEntry(this.title, {this.subtitle, this.location, List<String>? bullets})
-    : bullets = bullets ?? [];
+      : bullets = bullets ?? [];
 
   final String title;
   final String? subtitle;

@@ -1,11 +1,11 @@
-import 'dart:typed_data';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:printing/printing.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../domain/models/resume_editor_data.dart';
+import '../../export/services/pdf_rasterizer.dart';
 import '../../export/services/resume_pdf_generator.dart';
 
 typedef ResumePageRenderer =
@@ -37,11 +37,7 @@ class ResumeDocumentPreview extends StatefulWidget {
       data,
       textScale: textScale,
     );
-    final pages = <Uint8List>[];
-    await for (final page in Printing.raster(bytes, dpi: 144)) {
-      pages.add(await page.toPng());
-    }
-    return pages;
+    return rasterizePdf(bytes);
   }
 
   @override
@@ -49,6 +45,11 @@ class ResumeDocumentPreview extends StatefulWidget {
 }
 
 class _ResumeDocumentPreviewState extends State<ResumeDocumentPreview> {
+  /// Recently drawn pages, so going back to a template is instant.
+  static final Map<String, List<Uint8List>> _cache = {};
+  static const _cacheLimit = 8;
+
+  bool _isRendering = false;
   List<Uint8List>? _pages;
   Object? _error;
   int _request = 0;
@@ -70,23 +71,67 @@ class _ResumeDocumentPreviewState extends State<ResumeDocumentPreview> {
 
   Future<void> _render() async {
     final request = ++_request;
+    final key = _cacheKey();
+    final cached = _cache[key];
+    if (cached != null) {
+      _pages = cached;
+      _error = null;
+      _isRendering = false;
+      return;
+    }
+    _isRendering = true;
     try {
       final pages = await ResumeDocumentPreview.renderer(
         widget.document,
         widget.textScale,
       );
+      if (pages.isNotEmpty) {
+        _cache[key] = pages;
+        if (_cache.length > _cacheLimit) {
+          _cache.remove(_cache.keys.first);
+        }
+      }
       // A newer change may have started while this one was rendering.
       if (mounted && request == _request) {
         setState(() {
           _pages = pages;
           _error = null;
+          _isRendering = false;
         });
       }
     } catch (error) {
       if (mounted && request == _request) {
-        setState(() => _error = error);
+        setState(() {
+          _error = error;
+          _isRendering = false;
+        });
       }
     }
+  }
+
+  /// Everything that changes what the pages look like.
+  String _cacheKey() {
+    final resume = widget.document.resume;
+    return jsonEncode([
+      widget.textScale,
+      resume.id,
+      resume.title,
+      resume.templateId,
+      resume.accentColor,
+      resume.headingFont,
+      resume.bodyFont,
+      resume.layout.encode(),
+      for (final section in widget.document.sections)
+        [
+          section.section.title,
+          section.section.type,
+          for (final item in section.entries)
+            [
+              item.entry.toMap(),
+              [for (final bullet in item.bullets) bullet.content],
+            ],
+        ],
+    ]);
   }
 
   @override
@@ -96,6 +141,8 @@ class _ResumeDocumentPreviewState extends State<ResumeDocumentPreview> {
       key: const ValueKey('resume_document_preview'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (_isRendering && pages != null)
+          const LinearProgressIndicator(minHeight: 2),
         if (_error != null)
           Padding(
             padding: const EdgeInsets.all(16),
@@ -115,14 +162,22 @@ class _ResumeDocumentPreviewState extends State<ResumeDocumentPreview> {
           )
         else
           for (var index = 0; index < pages.length; index++) ...[
-            AspectRatio(
-              aspectRatio: 210 / 297,
-              child: InteractiveViewer(
-                maxScale: 4,
-                child: Image.memory(
-                  pages[index],
-                  fit: BoxFit.contain,
-                  gaplessPlayback: true,
+            DecoratedBox(
+              decoration: const BoxDecoration(
+                color: AppColors.resumePage,
+                boxShadow: [
+                  BoxShadow(color: Color(0x26000000), blurRadius: 12),
+                ],
+              ),
+              child: AspectRatio(
+                aspectRatio: 210 / 297,
+                child: InteractiveViewer(
+                  maxScale: 4,
+                  child: Image.memory(
+                    pages[index],
+                    fit: BoxFit.contain,
+                    gaplessPlayback: true,
+                  ),
                 ),
               ),
             ),

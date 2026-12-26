@@ -463,6 +463,7 @@ void main() {
       'Ada_Lovelace_CV',
     );
     await tester.ensureVisible(find.byKey(const ValueKey('export_ats_banner')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('export_ats_banner')));
     await tester.pumpAndSettle();
 

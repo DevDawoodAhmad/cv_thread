@@ -3,7 +3,6 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:printing/printing.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -12,6 +11,7 @@ import '../../domain/models/resume.dart';
 import '../editor/presentation/editor_providers.dart';
 import '../resumes_list/presentation/resumes_providers.dart';
 import 'services/cover_letter_pdf_generator.dart';
+import 'widgets/cover_letter_preview_screen.dart';
 
 const _draftKey = 'cover_letter_draft';
 
@@ -285,17 +285,12 @@ class _CoverLetterBuilderScreenState
       if (!mounted) {
         return;
       }
+      setState(() => _isExporting = false);
       await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
-          builder: (context) => Scaffold(
-            appBar: AppBar(title: const Text('Cover letter preview')),
-            body: PdfPreview(
-              build: (_) async => bytes,
-              pdfFileName: '$filename.pdf',
-              canChangePageFormat: false,
-              canChangeOrientation: false,
-              canDebug: false,
-            ),
+          builder: (context) => CoverLetterPreviewScreen(
+            bytes: bytes,
+            fileName: '$filename.pdf',
           ),
         ),
       );

@@ -7,7 +7,7 @@ class AppDatabase {
 
   static final AppDatabase instance = AppDatabase._();
   static const String databaseName = 'cv_thread.db';
-  static const int databaseVersion = 3;
+  static const int databaseVersion = 4;
 
   Future<Database>? _databaseFuture;
   String? _databasePathOverride;
@@ -40,7 +40,8 @@ class AppDatabase {
         heading_font TEXT NOT NULL,
         body_font TEXT NOT NULL,
         updated_at TEXT NOT NULL,
-        created_at TEXT NOT NULL
+        created_at TEXT NOT NULL,
+        layout_settings TEXT
       )
     ''');
     await database.execute('''
@@ -107,7 +108,7 @@ class AppDatabase {
     );
     await database.execute(
       'CREATE INDEX idx_bullet_library_role_category '
-      'ON bullet_library(role_category)',
+          'ON bullet_library(role_category)',
     );
 
     final batch = database.batch();
@@ -119,15 +120,15 @@ class AppDatabase {
   }
 
   Future<void> _upgradeSchema(
-    Database database,
-    int oldVersion,
-    int newVersion,
-  ) async {
+      Database database,
+      int oldVersion,
+      int newVersion,
+      ) async {
     if (oldVersion < 2) {
       await database.execute('ALTER TABLE entries ADD COLUMN photo_path TEXT');
       await database.execute(
         'ALTER TABLE entries ADD COLUMN include_photo INTEGER NOT NULL DEFAULT 0 '
-        'CHECK (include_photo IN (0, 1))',
+            'CHECK (include_photo IN (0, 1))',
       );
     }
     if (oldVersion < 3) {
@@ -137,6 +138,14 @@ class AppDatabase {
           preference_value TEXT NOT NULL
         )
       ''');
+    }
+    if (oldVersion < 4) {
+      final columns = await database.rawQuery('PRAGMA table_info(resumes)');
+      if (!columns.any((column) => column['name'] == 'layout_settings')) {
+        await database.execute(
+          'ALTER TABLE resumes ADD COLUMN layout_settings TEXT',
+        );
+      }
     }
   }
 
@@ -164,140 +173,140 @@ const List<Map<String, Object>> _seedBulletLibrary = [
     'role_category': 'Software Engineering',
     'skill_tag': 'API design',
     'content':
-        'Engineered reusable REST APIs that simplified integration across client applications.',
+    'Engineered reusable REST APIs that simplified integration across client applications.',
     'is_action_verb_strong': 1,
   },
   {
     'role_category': 'Software Engineering',
     'skill_tag': 'Refactoring',
     'content':
-        'Refactored legacy services into modular components, reducing duplicate business logic.',
+    'Refactored legacy services into modular components, reducing duplicate business logic.',
     'is_action_verb_strong': 1,
   },
   {
     'role_category': 'Software Engineering',
     'skill_tag': 'Testing',
     'content':
-        'Automated unit and integration tests for critical application workflows.',
+    'Automated unit and integration tests for critical application workflows.',
     'is_action_verb_strong': 1,
   },
   {
     'role_category': 'Software Engineering',
     'skill_tag': 'Performance',
     'content':
-        'Optimized database queries and caching to improve response times by [X%].',
+    'Optimized database queries and caching to improve response times by [X%].',
     'is_action_verb_strong': 1,
   },
   {
     'role_category': 'Software Engineering',
     'skill_tag': 'Debugging',
     'content':
-        'Resolved production defects by tracing logs, reproducing failures, and shipping targeted fixes.',
+    'Resolved production defects by tracing logs, reproducing failures, and shipping targeted fixes.',
     'is_action_verb_strong': 1,
   },
   {
     'role_category': 'Mobile Development',
     'skill_tag': 'Flutter',
     'content':
-        'Developed reusable Flutter features for Android and iOS applications.',
+    'Developed reusable Flutter features for Android and iOS applications.',
     'is_action_verb_strong': 1,
   },
   {
     'role_category': 'Mobile Development',
     'skill_tag': 'Offline storage',
     'content':
-        'Implemented SQLite persistence to preserve user work without network connectivity.',
+    'Implemented SQLite persistence to preserve user work without network connectivity.',
     'is_action_verb_strong': 1,
   },
   {
     'role_category': 'Mobile Development',
     'skill_tag': 'Platform integration',
     'content':
-        'Integrated platform APIs for file selection, device sharing, and local media access.',
+    'Integrated platform APIs for file selection, device sharing, and local media access.',
     'is_action_verb_strong': 1,
   },
   {
     'role_category': 'Mobile Development',
     'skill_tag': 'Performance',
     'content':
-        'Improved app startup performance by profiling rendering and reducing unnecessary rebuilds.',
+    'Improved app startup performance by profiling rendering and reducing unnecessary rebuilds.',
     'is_action_verb_strong': 1,
   },
   {
     'role_category': 'Mobile Development',
     'skill_tag': 'Accessibility',
     'content':
-        'Delivered accessible mobile workflows with clear validation and touch-friendly controls.',
+    'Delivered accessible mobile workflows with clear validation and touch-friendly controls.',
     'is_action_verb_strong': 1,
   },
   {
     'role_category': 'Data & Analytics',
     'skill_tag': 'SQL analysis',
     'content':
-        'Analyzed product datasets with SQL to identify trends and actionable opportunities.',
+    'Analyzed product datasets with SQL to identify trends and actionable opportunities.',
     'is_action_verb_strong': 1,
   },
   {
     'role_category': 'Data & Analytics',
     'skill_tag': 'ETL',
     'content':
-        'Built repeatable ETL jobs that validated, transformed, and loaded source data.',
+    'Built repeatable ETL jobs that validated, transformed, and loaded source data.',
     'is_action_verb_strong': 1,
   },
   {
     'role_category': 'Data & Analytics',
     'skill_tag': 'Reporting',
     'content':
-        'Visualized key performance indicators in dashboards for stakeholder reporting.',
+    'Visualized key performance indicators in dashboards for stakeholder reporting.',
     'is_action_verb_strong': 1,
   },
   {
     'role_category': 'Data & Analytics',
     'skill_tag': 'Data quality',
     'content':
-        'Strengthened data quality by adding validation rules and monitoring pipeline anomalies.',
+    'Strengthened data quality by adding validation rules and monitoring pipeline anomalies.',
     'is_action_verb_strong': 1,
   },
   {
     'role_category': 'Data & Analytics',
     'skill_tag': 'Automation',
     'content':
-        'Automated recurring reports, reducing manual preparation by [X hours] per cycle.',
+    'Automated recurring reports, reducing manual preparation by [X hours] per cycle.',
     'is_action_verb_strong': 1,
   },
   {
     'role_category': 'Product / General',
     'skill_tag': 'Discovery',
     'content':
-        'Led cross-functional discovery sessions to clarify user needs and prioritize work.',
+    'Led cross-functional discovery sessions to clarify user needs and prioritize work.',
     'is_action_verb_strong': 1,
   },
   {
     'role_category': 'Product / General',
     'skill_tag': 'Requirements',
     'content':
-        'Translated customer feedback into scoped product requirements and acceptance criteria.',
+    'Translated customer feedback into scoped product requirements and acceptance criteria.',
     'is_action_verb_strong': 1,
   },
   {
     'role_category': 'Product / General',
     'skill_tag': 'Coordination',
     'content':
-        'Coordinated delivery milestones across design, engineering, and business stakeholders.',
+    'Coordinated delivery milestones across design, engineering, and business stakeholders.',
     'is_action_verb_strong': 1,
   },
   {
     'role_category': 'Product / General',
     'skill_tag': 'Research',
     'content':
-        'Presented research-backed recommendations to guide roadmap and workflow decisions.',
+    'Presented research-backed recommendations to guide roadmap and workflow decisions.',
     'is_action_verb_strong': 1,
   },
   {
     'role_category': 'Product / General',
     'skill_tag': 'Process improvement',
     'content':
-        'Streamlined team processes by documenting reusable standards and onboarding guidance.',
+    'Streamlined team processes by documenting reusable standards and onboarding guidance.',
     'is_action_verb_strong': 1,
   },
 ];

@@ -20,11 +20,14 @@ class CreateLaunchpadScreen extends ConsumerStatefulWidget {
 
 class _CreateLaunchpadScreenState extends ConsumerState<CreateLaunchpadScreen> {
   final TextEditingController _titleController = TextEditingController();
+  final FocusNode _titleFocus = FocusNode();
+  String? _titleError;
   String _selectedTemplateId = 'modern';
 
   @override
   void dispose() {
     _titleController.dispose();
+    _titleFocus.dispose();
     super.dispose();
   }
 
@@ -111,12 +114,16 @@ class _CreateLaunchpadScreenState extends ConsumerState<CreateLaunchpadScreen> {
                   TextField(
                     key: const ValueKey('create_title_field'),
                     controller: _titleController,
+                    focusNode: _titleFocus,
+                    // Keeps the button in view when the field is focused.
+                    scrollPadding: const EdgeInsets.all(96),
                     textCapitalization: TextCapitalization.words,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       hintText: 'e.g. Product Designer',
                       labelText: 'Resume title',
+                      errorText: _titleError,
                     ),
-                    onChanged: (_) => setState(() {}),
+                    onChanged: (_) => setState(() => _titleError = null),
                   ),
                   const SizedBox(height: 16),
                   SizedBox(
@@ -153,6 +160,8 @@ class _CreateLaunchpadScreenState extends ConsumerState<CreateLaunchpadScreen> {
   Future<void> _createResume() async {
     final title = _titleController.text.trim();
     if (title.isEmpty) {
+      setState(() => _titleError = 'Type a title here to continue.');
+      _titleFocus.requestFocus();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Enter a title for your resume first.')),
       );

@@ -20,14 +20,9 @@ import 'services/bracket_placeholder_finder.dart';
 import '../import_export/resume_json_codec.dart';
 
 class ExportResumeScreen extends ConsumerStatefulWidget {
-  const ExportResumeScreen({
-    required this.resumeId,
-    this.textScale = 1,
-    super.key,
-  });
+  const ExportResumeScreen({required this.resumeId, super.key});
 
   final int resumeId;
-  final double textScale;
 
   @override
   ConsumerState<ExportResumeScreen> createState() => _ExportResumeScreenState();
@@ -305,6 +300,12 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
             ),
           ],
         ),
+        const SizedBox(height: 8),
+        const Text(
+          'To keep links clickable, use Share. Printing to PDF can remove them.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: AppColors.secondaryText, fontSize: 12),
+        ),
         const SizedBox(height: 24),
         Material(
           color: const Color(0x2EFF7A66),
@@ -370,15 +371,12 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
   Future<void> _primaryExport(ResumeEditorData data, String filename) async {
     await _runExport(() async {
       if (kIsWeb) {
-        final bytes = await _generator.buildPdf(data, textScale: widget.textScale);
+        final bytes = await _generator.buildPdf(data);
         await Printing.sharePdf(bytes: bytes, filename: '$filename.pdf');
       } else {
         // Build first, so a layout error is reported instead of leaving the
         // system print dialog loading forever.
-        final bytes = await _generator.buildPdf(
-          data,
-          textScale: widget.textScale,
-        );
+        final bytes = await _generator.buildPdf(data);
         await Printing.layoutPdf(
           name: '$filename.pdf',
           format: PdfPageFormat.a4,
@@ -390,10 +388,7 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
 
   Future<void> _printOrSave(ResumeEditorData data, String filename) async {
     await _runExport(() async {
-      final bytes = await _generator.buildPdf(
-        data,
-        textScale: widget.textScale,
-      );
+      final bytes = await _generator.buildPdf(data);
       await Printing.layoutPdf(
         name: '$filename.pdf',
         format: PdfPageFormat.a4,
@@ -404,7 +399,7 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
 
   Future<void> _share(ResumeEditorData data, String filename) async {
     await _runExport(() async {
-      final bytes = await _generator.buildPdf(data, textScale: widget.textScale);
+      final bytes = await _generator.buildPdf(data);
       await Printing.sharePdf(bytes: bytes, filename: '$filename.pdf');
     }, format: 'PDF');
   }

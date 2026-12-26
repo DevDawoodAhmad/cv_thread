@@ -8,29 +8,30 @@ import '../../../domain/models/entry.dart';
 import '../../../domain/models/personal_details.dart';
 import '../../../domain/models/resume.dart';
 import '../../../domain/models/resume_editor_data.dart';
+import '../../../domain/models/resume_layout.dart';
 import '../../../domain/models/section.dart';
 import '../../../domain/repositories/bullet_library_repository.dart';
 import '../../../domain/repositories/resume_editor_repository.dart';
 import '../../resumes_list/presentation/resumes_providers.dart';
 
 final resumeEditorRepositoryProvider = FutureProvider<ResumeEditorRepository>((
-  ref,
-) async {
+    ref,
+    ) async {
   final database = await ref.watch(appDatabaseProvider).database;
   return SqliteResumeEditorRepository(database);
 });
 
 final bulletLibraryRepositoryProvider = FutureProvider<BulletLibraryRepository>(
-  (ref) async {
+      (ref) async {
     final database = await ref.watch(appDatabaseProvider).database;
     return SqliteBulletLibraryRepository(BulletLibraryDao(database));
   },
 );
 
 final resumeEditorProvider =
-    AsyncNotifierProvider.family<ResumeEditorNotifier, ResumeEditorData, int>(
-      ResumeEditorNotifier.new,
-    );
+AsyncNotifierProvider.family<ResumeEditorNotifier, ResumeEditorData, int>(
+  ResumeEditorNotifier.new,
+);
 
 class ResumeEditorNotifier extends AsyncNotifier<ResumeEditorData> {
   ResumeEditorNotifier(this.resumeId);
@@ -54,11 +55,11 @@ class ResumeEditorNotifier extends AsyncNotifier<ResumeEditorData> {
   }) async {
     final data = _currentData();
     final section = data.sections.firstWhere(
-      (candidate) => candidate.section.id == sectionId,
+          (candidate) => candidate.section.id == sectionId,
       orElse: () => throw StateError('Section $sectionId does not exist.'),
     );
     return _mutate(
-      (repository) => repository.addEntry(
+          (repository) => repository.addEntry(
         Entry(
           sectionId: sectionId,
           title: title,
@@ -93,7 +94,7 @@ class ResumeEditorNotifier extends AsyncNotifier<ResumeEditorData> {
     final data = _currentData();
     final entry = _findEntry(data, entryId);
     return _mutate(
-      (repository) => repository.addBullet(
+          (repository) => repository.addBullet(
         Bullet(
           entryId: entryId,
           content: trimmedContent,
@@ -120,7 +121,7 @@ class ResumeEditorNotifier extends AsyncNotifier<ResumeEditorData> {
 
   Future<void> savePersonalDetails(PersonalDetails details) {
     return _mutate(
-      (repository) => repository.savePersonalDetails(resumeId, details),
+          (repository) => repository.savePersonalDetails(resumeId, details),
     );
   }
 
@@ -129,6 +130,7 @@ class ResumeEditorNotifier extends AsyncNotifier<ResumeEditorData> {
     String? accentColor,
     String? headingFont,
     String? bodyFont,
+    ResumeLayout? layout,
   }) async {
     final current = _currentData().resume;
     final updated = current.copyWith(
@@ -136,6 +138,7 @@ class ResumeEditorNotifier extends AsyncNotifier<ResumeEditorData> {
       accentColor: accentColor,
       headingFont: headingFont,
       bodyFont: bodyFont,
+      layout: layout,
       updatedAt: DateTime.now().toUtc().toIso8601String(),
     );
     if (_styleEquals(current, updated)) {
@@ -147,7 +150,7 @@ class ResumeEditorNotifier extends AsyncNotifier<ResumeEditorData> {
 
   Future<void> reorderSections(List<int> sectionIds) {
     return _mutate(
-      (repository) => repository.reorderSections(resumeId, sectionIds),
+          (repository) => repository.reorderSections(resumeId, sectionIds),
     );
   }
 
@@ -174,8 +177,8 @@ class ResumeEditorNotifier extends AsyncNotifier<ResumeEditorData> {
   }
 
   Future<T> _mutate<T>(
-    Future<T> Function(ResumeEditorRepository repository) action,
-  ) async {
+      Future<T> Function(ResumeEditorRepository repository) action,
+      ) async {
     try {
       final repository = await ref.read(resumeEditorRepositoryProvider.future);
       final result = await action(repository);
@@ -210,6 +213,7 @@ class ResumeEditorNotifier extends AsyncNotifier<ResumeEditorData> {
     return first.templateId == second.templateId &&
         first.accentColor == second.accentColor &&
         first.headingFont == second.headingFont &&
-        first.bodyFont == second.bodyFont;
+        first.bodyFont == second.bodyFont &&
+        first.layout.encode() == second.layout.encode();
   }
 }

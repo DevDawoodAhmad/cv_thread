@@ -44,6 +44,14 @@ abstract final class AppTheme {
         borderRadius: BorderRadius.circular(cardRadius),
         borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
       ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(cardRadius),
+        borderSide: const BorderSide(color: AppColors.aiAccent, width: 2),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(cardRadius),
+        borderSide: const BorderSide(color: AppColors.aiAccent, width: 2),
+      ),
       hintStyle: const TextStyle(color: AppColors.secondaryText),
     ),
     filledButtonTheme: FilledButtonThemeData(

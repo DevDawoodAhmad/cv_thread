@@ -3,13 +3,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/cv_typography.dart';
+import '../../domain/models/link_brand.dart';
+import '../../domain/models/personal_details.dart';
 import '../../domain/models/resume_editor_data.dart';
+import '../../domain/models/resume_layout.dart';
 import '../editor/presentation/editor_providers.dart';
+import '../editor/user_details_editor_screen.dart';
 import '../export/export_resume_screen.dart';
+import '../templates/template_catalog.dart';
 import '../templates/widgets/template_selector_strip.dart';
 import 'widgets/resume_document_preview.dart';
 
-enum _PreviewCustomization { color, font }
+enum _PreviewCustomization { color, font, layout }
 
 const _accentPalette = [
   (label: 'Mint teal', value: '#2DD4BF'),
@@ -32,7 +37,6 @@ class ResumePreviewScreen extends ConsumerStatefulWidget {
 
 class _ResumePreviewScreenState extends ConsumerState<ResumePreviewScreen> {
   _PreviewCustomization _activePanel = _PreviewCustomization.color;
-  double _textScale = 1;
   bool _isUpdatingStyle = false;
   bool _showControls = true;
 
@@ -49,6 +53,21 @@ class _ResumePreviewScreenState extends ConsumerState<ResumePreviewScreen> {
         surfaceTintColor: Colors.transparent,
         actions: [
           IconButton(
+            key: const ValueKey('preview_edit_details'),
+            tooltip: 'Edit details',
+            onPressed: data == null
+                ? null
+                : () => Navigator.of(context).push<void>(
+              MaterialPageRoute(
+                builder: (context) => UserDetailsEditorScreen(
+                  resumeId: widget.resumeId,
+                  returnOnSave: true,
+                ),
+              ),
+            ),
+            icon: const Icon(Icons.edit_outlined),
+          ),
+          IconButton(
             key: const ValueKey('toggle_preview_controls'),
             tooltip: _showControls ? 'Hide controls' : 'Show controls',
             onPressed: () => setState(() => _showControls = !_showControls),
@@ -63,10 +82,7 @@ class _ResumePreviewScreenState extends ConsumerState<ResumePreviewScreen> {
                   : () => Navigator.of(context).push<void>(
                 MaterialPageRoute(
                   builder: (context) =>
-                      ExportResumeScreen(
-                        resumeId: widget.resumeId,
-                        textScale: _textScale,
-                      ),
+                      ExportResumeScreen(resumeId: widget.resumeId),
                 ),
               ),
               style: TextButton.styleFrom(
@@ -119,7 +135,6 @@ class _ResumePreviewScreenState extends ConsumerState<ResumePreviewScreen> {
                   ),
                   ResumeDocumentPreview(
                     document: resumeData,
-                    textScale: _textScale,
                   ),
                 ],
               ),
@@ -140,12 +155,10 @@ class _ResumePreviewScreenState extends ConsumerState<ResumePreviewScreen> {
           _StyleCustomizationPanel(
             data: data,
             activePanel: _activePanel,
-            textScale: _textScale,
             isUpdatingStyle: _isUpdatingStyle,
             onPanelSelected: (panel) =>
                 setState(() => _activePanel = panel),
-            onTextScaleChanged: (scale) =>
-                setState(() => _textScale = scale),
+            onLayoutChanged: (layout) => _updateStyle(layout: layout),
             onAccentSelected: (value) => _updateStyle(accentColor: value),
             onHeadingFontSelected: (value) =>
                 _updateStyle(headingFont: value),
@@ -161,6 +174,7 @@ class _ResumePreviewScreenState extends ConsumerState<ResumePreviewScreen> {
     String? accentColor,
     String? headingFont,
     String? bodyFont,
+    ResumeLayout? layout,
   }) async {
     if (_isUpdatingStyle) {
       return;
@@ -174,6 +188,7 @@ class _ResumePreviewScreenState extends ConsumerState<ResumePreviewScreen> {
         accentColor: accentColor,
         headingFont: headingFont,
         bodyFont: bodyFont,
+        layout: layout,
       );
     } catch (error) {
       if (mounted) {
@@ -193,10 +208,9 @@ class _StyleCustomizationPanel extends StatelessWidget {
   const _StyleCustomizationPanel({
     required this.data,
     required this.activePanel,
-    required this.textScale,
     required this.isUpdatingStyle,
     required this.onPanelSelected,
-    required this.onTextScaleChanged,
+    required this.onLayoutChanged,
     required this.onAccentSelected,
     required this.onHeadingFontSelected,
     required this.onBodyFontSelected,
@@ -204,10 +218,9 @@ class _StyleCustomizationPanel extends StatelessWidget {
 
   final ResumeEditorData data;
   final _PreviewCustomization activePanel;
-  final double textScale;
   final bool isUpdatingStyle;
   final ValueChanged<_PreviewCustomization> onPanelSelected;
-  final ValueChanged<double> onTextScaleChanged;
+  final ValueChanged<ResumeLayout> onLayoutChanged;
   final ValueChanged<String> onAccentSelected;
   final ValueChanged<String> onHeadingFontSelected;
   final ValueChanged<String> onBodyFontSelected;
@@ -241,6 +254,7 @@ class _StyleCustomizationPanel extends StatelessWidget {
                         child: Text(switch (panel) {
                           _PreviewCustomization.color => 'Color',
                           _PreviewCustomization.font => 'Font',
+                          _PreviewCustomization.layout => 'Layout',
                         }),
                       ),
                     ),
@@ -254,10 +268,11 @@ class _StyleCustomizationPanel extends StatelessWidget {
               child: Align(
                 alignment: switch (activePanel) {
                   _PreviewCustomization.color => Alignment.centerLeft,
-                  _PreviewCustomization.font => Alignment.centerRight,
+                  _PreviewCustomization.font => Alignment.center,
+                  _PreviewCustomization.layout => Alignment.centerRight,
                 },
                 child: FractionallySizedBox(
-                  widthFactor: 1 / 2,
+                  widthFactor: 1 / 3,
                   child: ColoredBox(color: AppColors.primary),
                 ),
               ),
@@ -276,10 +291,16 @@ class _StyleCustomizationPanel extends StatelessWidget {
               _PreviewCustomization.font => _FontOptions(
                 headingFont: data.resume.headingFont,
                 bodyFont: data.resume.bodyFont,
-                textScale: textScale,
+                textScale: data.resume.layout.textScale,
                 onHeadingSelected: onHeadingFontSelected,
                 onBodySelected: onBodyFontSelected,
-                onTextScaleChanged: onTextScaleChanged,
+                onTextScaleChanged: (scale) => onLayoutChanged(
+                  data.resume.layout.copyWith(textScale: scale),
+                ),
+              ),
+              _PreviewCustomization.layout => _LayoutOptions(
+                data: data,
+                onChanged: onLayoutChanged,
               ),
             },
           ],
@@ -404,6 +425,191 @@ class _FontOptions extends StatelessWidget {
                   side: BorderSide.none,
                 ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LayoutOptions extends StatefulWidget {
+  const _LayoutOptions({required this.data, required this.onChanged});
+
+  final ResumeEditorData data;
+  final ValueChanged<ResumeLayout> onChanged;
+
+  @override
+  State<_LayoutOptions> createState() => _LayoutOptionsState();
+}
+
+class _LayoutOptionsState extends State<_LayoutOptions> {
+  /// Follows the slider while dragging. The page redraws on release.
+  late ResumeLayout _draft = widget.data.resume.layout;
+
+  @override
+  void didUpdateWidget(_LayoutOptions oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.data.resume.layout.encode() !=
+        widget.data.resume.layout.encode()) {
+      _draft = widget.data.resume.layout;
+    }
+  }
+
+  Widget _slider(
+      String key,
+      String label,
+      double value,
+      double min,
+      double max,
+      ResumeLayout Function(double) apply,
+      ) {
+    return Row(
+      children: [
+        SizedBox(width: 104, child: _PanelLabel(label)),
+        Expanded(
+          child: Slider(
+            key: ValueKey('layout-$key'),
+            value: value,
+            min: min,
+            max: max,
+            divisions: 20,
+            onChanged: (next) => setState(() => _draft = apply(next)),
+            onChangeEnd: (next) => widget.onChanged(apply(next)),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Links this resume actually has, keyed by field label.
+  Map<String, String> get _links {
+    final personal = widget.data.sectionOf('personal');
+    if (personal == null || personal.entries.isEmpty) {
+      return const {};
+    }
+    return {
+      for (final bullet in personal.entries.first.bullets)
+        for (final label in professionalLinkLabels)
+          if (bullet.content.startsWith('$label:'))
+            label: bullet.content.substring(label.length + 1).trim(),
+    };
+  }
+
+  Future<void> _rename(String label, String url) async {
+    var name = _draft.linkNames[label] ?? LinkBrand.of(label, url).name;
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Text shown for $label'),
+        content: TextFormField(
+          initialValue: name,
+          autofocus: true,
+          maxLength: 40,
+          onChanged: (value) => name = value,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(name.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (result == null || !mounted) {
+      return;
+    }
+    widget.onChanged(
+      _draft.copyWith(linkNames: {..._draft.linkNames, label: result}),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasPhoto =
+        cvTemplateSupportsPhoto(widget.data.resume.templateId) &&
+            (widget.data.sectionOf('personal')?.entries.any(
+                  (item) => item.entry.includePhoto && item.entry.photoPath != null,
+            ) ??
+                false);
+    final links = _links;
+    return SizedBox(
+      height: 210,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+        children: [
+          _slider(
+            'text',
+            'Text size',
+            _draft.textScale,
+            ResumeLayout.minTextScale,
+            ResumeLayout.maxTextScale,
+                (v) => _draft.copyWith(textScale: v),
+          ),
+          _slider(
+            'line',
+            'Line spacing',
+            _draft.lineGap,
+            ResumeLayout.minLineGap,
+            ResumeLayout.maxLineGap,
+                (v) => _draft.copyWith(lineGap: v),
+          ),
+          _slider(
+            'section',
+            'Section spacing',
+            _draft.sectionSpacing,
+            ResumeLayout.minSectionSpacing,
+            ResumeLayout.maxSectionSpacing,
+                (v) => _draft.copyWith(sectionSpacing: v),
+          ),
+          _slider(
+            'margin',
+            'Page margins',
+            _draft.pageMargin,
+            ResumeLayout.minPageMargin,
+            ResumeLayout.maxPageMargin,
+                (v) => _draft.copyWith(pageMargin: v),
+          ),
+          if (hasPhoto)
+            _slider(
+              'photo',
+              'Photo circle',
+              _draft.photoScale,
+              ResumeLayout.minPhotoScale,
+              ResumeLayout.maxPhotoScale,
+                  (v) => _draft.copyWith(photoScale: v),
+            ),
+          if (links.isNotEmpty) ...[
+            SwitchListTile(
+              key: const ValueKey('layout-link-names'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Show links as icon and name'),
+              subtitle: const Text('Off shows the full web address.'),
+              value: _draft.linksAsNames,
+              onChanged: (value) =>
+                  widget.onChanged(_draft.copyWith(linksAsNames: value)),
+            ),
+            if (_draft.linksAsNames)
+              for (final link in links.entries)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  leading: Icon(LinkBrand.of(link.key, link.value).icon),
+                  title: Text(
+                    _draft.linkNames[link.key]?.isNotEmpty == true
+                        ? _draft.linkNames[link.key]!
+                        : LinkBrand.of(link.key, link.value).name,
+                  ),
+                  trailing: const Icon(Icons.edit_outlined, size: 18),
+                  onTap: () => _rename(link.key, link.value),
+                ),
+          ],
+          TextButton(
+            onPressed: () => widget.onChanged(const ResumeLayout()),
+            child: const Text('Reset layout'),
           ),
         ],
       ),
