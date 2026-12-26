@@ -40,64 +40,73 @@ class _MainShellScreenState extends State<MainShellScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: [
-          ResumesHomeScreen(
-            onOpenProfile: () => _selectTab(3),
-            onOpenTools: () => _selectTab(2),
-          ),
-          CreateLaunchpadScreen(onResumeCreated: _openCreatedResume),
-          const SmartToolsScreen(),
-          ProfileScreen(onOpenCollections: () => _selectTab(0)),
-        ],
-      ),
-      bottomNavigationBar: NavigationBar(
-        key: const ValueKey('main_navigation'),
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: _selectTab,
-        backgroundColor: AppColors.surface,
-        indicatorColor: const Color(0x332DD4BF),
-        labelTextStyle: WidgetStateProperty.resolveWith(
-          (states) => TextStyle(
-            color: states.contains(WidgetState.selected)
-                ? AppColors.primary
-                : AppColors.secondaryText,
-            fontWeight: states.contains(WidgetState.selected)
-                ? FontWeight.w700
-                : FontWeight.w500,
-          ),
+    return PopScope(
+      // Back on another tab returns to Home instead of closing the app.
+      canPop: _selectedIndex == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          _selectTab(0);
+        }
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: IndexedStack(
+          index: _selectedIndex,
+          children: [
+            ResumesHomeScreen(
+              onOpenProfile: () => _selectTab(3),
+              onOpenTools: () => _selectTab(2),
+            ),
+            CreateLaunchpadScreen(onResumeCreated: _openCreatedResume),
+            const SmartToolsScreen(),
+            ProfileScreen(onOpenCollections: () => _selectTab(0)),
+          ],
         ),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined, color: AppColors.secondaryText),
-            selectedIcon: Icon(Icons.home_rounded, color: AppColors.primary),
-            label: 'Home',
-          ),
-          NavigationDestination(
-            icon: Icon(
-              Icons.add_circle_outline,
-              color: AppColors.secondaryText,
+        bottomNavigationBar: NavigationBar(
+          key: const ValueKey('main_navigation'),
+          selectedIndex: _selectedIndex,
+          onDestinationSelected: _selectTab,
+          backgroundColor: AppColors.surface,
+          indicatorColor: const Color(0x332DD4BF),
+          labelTextStyle: WidgetStateProperty.resolveWith(
+                (states) => TextStyle(
+              color: states.contains(WidgetState.selected)
+                  ? AppColors.primary
+                  : AppColors.secondaryText,
+              fontWeight: states.contains(WidgetState.selected)
+                  ? FontWeight.w700
+                  : FontWeight.w500,
             ),
-            selectedIcon: Icon(Icons.add_circle, color: AppColors.primary),
-            label: 'Create',
           ),
-          NavigationDestination(
-            icon: Icon(
-              Icons.auto_awesome_outlined,
-              color: AppColors.secondaryText,
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined, color: AppColors.secondaryText),
+              selectedIcon: Icon(Icons.home_rounded, color: AppColors.primary),
+              label: 'Home',
             ),
-            selectedIcon: Icon(Icons.auto_awesome, color: AppColors.primary),
-            label: 'Tools',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline, color: AppColors.secondaryText),
-            selectedIcon: Icon(Icons.person, color: AppColors.primary),
-            label: 'Profile',
-          ),
-        ],
+            NavigationDestination(
+              icon: Icon(
+                Icons.add_circle_outline,
+                color: AppColors.secondaryText,
+              ),
+              selectedIcon: Icon(Icons.add_circle, color: AppColors.primary),
+              label: 'Create',
+            ),
+            NavigationDestination(
+              icon: Icon(
+                Icons.auto_awesome_outlined,
+                color: AppColors.secondaryText,
+              ),
+              selectedIcon: Icon(Icons.auto_awesome, color: AppColors.primary),
+              label: 'Tools',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.person_outline, color: AppColors.secondaryText),
+              selectedIcon: Icon(Icons.person, color: AppColors.primary),
+              label: 'Profile',
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -14,18 +15,18 @@ const _phraseCategories = [
 ];
 
 final _phraseSearchProvider =
-    FutureProvider.family<
-      List<BulletLibraryItem>,
-      ({String? roleCategory, String query})
-    >((ref, filter) async {
-      final repository = await ref.watch(
-        bulletLibraryRepositoryProvider.future,
-      );
-      return repository.search(
-        roleCategory: filter.roleCategory,
-        query: filter.query,
-      );
-    });
+FutureProvider.family<
+    List<BulletLibraryItem>,
+    ({String? roleCategory, String query})
+>((ref, filter) async {
+  final repository = await ref.watch(
+    bulletLibraryRepositoryProvider.future,
+  );
+  return repository.search(
+    roleCategory: filter.roleCategory,
+    query: filter.query,
+  );
+});
 
 class SmartPhraseBankSheet extends ConsumerStatefulWidget {
   const SmartPhraseBankSheet({required this.onPhraseSelected, super.key});
@@ -33,9 +34,9 @@ class SmartPhraseBankSheet extends ConsumerStatefulWidget {
   final Future<void> Function(BulletLibraryItem phrase) onPhraseSelected;
 
   static Future<BulletLibraryItem?> show(
-    BuildContext context, {
-    required Future<void> Function(BulletLibraryItem phrase) onPhraseSelected,
-  }) {
+      BuildContext context, {
+        required Future<void> Function(BulletLibraryItem phrase) onPhraseSelected,
+      }) {
     return showModalBottomSheet<BulletLibraryItem>(
       context: context,
       isScrollControlled: true,
@@ -69,8 +70,8 @@ class _SmartPhraseBankSheetState extends ConsumerState<SmartPhraseBankSheet> {
   @override
   Widget build(BuildContext context) {
     final filter = (
-      roleCategory: _selectedCategory,
-      query: _searchController.text,
+    roleCategory: _selectedCategory,
+    query: _searchController.text,
     );
     final phrases = ref.watch(_phraseSearchProvider(filter));
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
@@ -182,50 +183,51 @@ class _SmartPhraseBankSheetState extends ConsumerState<SmartPhraseBankSheet> {
                 ),
                 data: (items) => items.isEmpty
                     ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.search_off_rounded,
-                                color: AppColors.secondaryText,
-                                size: 32,
-                              ),
-                              const SizedBox(height: 8),
-                              const Text(
-                                'No phrases match this search.',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: AppColors.primaryText,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Try shorter word prefixes or select All to clear the category filter.',
-                                textAlign: TextAlign.center,
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(color: AppColors.secondaryText),
-                              ),
-                            ],
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.search_off_rounded,
+                          color: AppColors.secondaryText,
+                          size: 32,
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'No phrases match this search.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: AppColors.primaryText,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                      )
+                        const SizedBox(height: 4),
+                        Text(
+                          'Try shorter word prefixes or select All to clear the category filter.',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: AppColors.secondaryText),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
                     : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-                        itemCount: items.length,
-                        separatorBuilder: (context, index) =>
-                            const SizedBox(height: 10),
-                        itemBuilder: (context, index) {
-                          final phrase = items[index];
-                          return _PhraseCard(
-                            phrase: phrase,
-                            isSelecting: phrase.id == _selectingPhraseId,
-                            onTap: () => _selectPhrase(phrase),
-                          );
-                        },
-                      ),
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                  itemCount: items.length,
+                  separatorBuilder: (context, index) =>
+                  const SizedBox(height: 10),
+                  itemBuilder: (context, index) {
+                    final phrase = items[index];
+                    return _PhraseCard(
+                      phrase: phrase,
+                      showCategory: _selectedCategory == null,
+                      isSelecting: phrase.id == _selectingPhraseId,
+                      onTap: () => _selectPhrase(phrase),
+                    );
+                  },
+                ),
               ),
             ),
           ],
@@ -288,11 +290,13 @@ class _CategoryChip extends StatelessWidget {
 class _PhraseCard extends StatelessWidget {
   const _PhraseCard({
     required this.phrase,
+    required this.showCategory,
     required this.isSelecting,
     required this.onTap,
   });
 
   final BulletLibraryItem phrase;
+  final bool showCategory;
   final bool isSelecting;
   final VoidCallback onTap;
 
@@ -313,7 +317,9 @@ class _PhraseCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      phrase.skillTag,
+                      showCategory
+                          ? '${phrase.roleCategory} · ${phrase.skillTag}'
+                          : phrase.skillTag,
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
                         color: AppColors.aiAccent,
                         fontWeight: FontWeight.w600,
@@ -330,7 +336,16 @@ class _PhraseCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
+              IconButton(
+                tooltip: 'Copy phrase',
+                icon: const Icon(Icons.copy_outlined, size: 18),
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: phrase.content));
+                  if (context.mounted) {
+                    Navigator.of(context).pop();
+                  }
+                },
+              ),
               if (isSelecting)
                 const SizedBox(
                   width: 20,

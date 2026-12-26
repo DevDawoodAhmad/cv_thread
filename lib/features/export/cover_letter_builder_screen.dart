@@ -1,29 +1,137 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:printing/printing.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../data/daos/app_preferences_dao.dart';
+import '../../domain/models/resume.dart';
+import '../editor/presentation/editor_providers.dart';
+import '../resumes_list/presentation/resumes_providers.dart';
 import 'services/cover_letter_pdf_generator.dart';
 
-class CoverLetterBuilderScreen extends StatefulWidget {
+const _draftKey = 'cover_letter_draft';
+
+const _starters = {
+  'Job application':
+  'I am writing to apply for the [role] position at [company]. My '
+      'background in [skill] matches what you are looking for.\n\n'
+      'In my recent work I [result].\n\n'
+      'I would welcome the chance to discuss how I can contribute.',
+  'Internship':
+  'I am a student applying for the [role] internship at [company].\n\n'
+      'Through my coursework and projects I have practised [skill], including '
+      '[project].\n\n'
+      'I would be glad to learn from your team and discuss my application.',
+};
+
+class CoverLetterBuilderScreen extends ConsumerStatefulWidget {
   const CoverLetterBuilderScreen({super.key});
 
   @override
-  State<CoverLetterBuilderScreen> createState() =>
+  ConsumerState<CoverLetterBuilderScreen> createState() =>
       _CoverLetterBuilderScreenState();
 }
 
-class _CoverLetterBuilderScreenState extends State<CoverLetterBuilderScreen> {
+class _CoverLetterBuilderScreenState
+    extends ConsumerState<CoverLetterBuilderScreen> {
   final _nameController = TextEditingController();
   final _roleController = TextEditingController();
   final _recipientController = TextEditingController();
   final _bodyController = TextEditingController();
+  final _companyController = TextEditingController();
+  final _closingController = TextEditingController();
   bool _isExporting = false;
+  AppPreferencesDao? _preferences;
+  Timer? _saveTimer;
+
+  Map<String, TextEditingController> get _fields => {
+    'name': _nameController,
+    'role': _roleController,
+    'company': _companyController,
+    'recipient': _recipientController,
+    'body': _bodyController,
+    'closing': _closingController,
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDraft();
+  }
+
+  Future<void> _loadDraft() async {
+    try {
+      final database = await ref.read(appDatabaseProvider).database;
+      final preferences = AppPreferencesDao(database);
+      final saved = await preferences.getString(_draftKey);
+      if (!mounted) {
+        return;
+      }
+      _preferences = preferences;
+      if (saved != null) {
+        final draft = jsonDecode(saved) as Map<String, dynamic>;
+        for (final field in _fields.entries) {
+          // Never overwrite something typed while the draft was loading.
+          if (field.value.text.isEmpty) {
+            field.value.text = draft[field.key] as String? ?? '';
+          }
+        }
+        setState(() {});
+      }
+    } catch (error) {
+      debugPrint('Could not load the cover letter draft: $error');
+    }
+  }
+
+  void _changed() {
+    setState(() {});
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 500), _saveDraft);
+  }
+
+  Future<void> _saveDraft() async {
+    final draft = jsonEncode({
+      for (final field in _fields.entries) field.key: field.value.text,
+    });
+    try {
+      await _preferences?.setString(_draftKey, draft);
+    } catch (error) {
+      debugPrint('Could not save the cover letter draft: $error');
+    }
+  }
+
+  Future<void> _fillFromResume(Resume resume) async {
+    try {
+      final repository = await ref.read(resumeEditorRepositoryProvider.future);
+      final data = await repository.load(resume.id!);
+      final entries = data.sectionOf('personal')?.entries ?? const [];
+      if (!mounted || entries.isEmpty) {
+        return;
+      }
+      _nameController.text = entries.first.entry.title;
+      _roleController.text = entries.first.entry.subtitle ?? '';
+      _changed();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Could not read that CV: $error')));
+      }
+    }
+  }
 
   @override
   void dispose() {
+    if (_saveTimer?.isActive ?? false) {
+      _saveTimer!.cancel();
+      _saveDraft();
+    }
+    _companyController.dispose();
+    _closingController.dispose();
     _nameController.dispose();
     _roleController.dispose();
     _recipientController.dispose();
@@ -31,25 +139,10 @@ class _CoverLetterBuilderScreenState extends State<CoverLetterBuilderScreen> {
     super.dispose();
   }
 
-  int get _wordCount {
-    final text = _bodyController.text.trim();
-    if (text.isEmpty) {
-      return 0;
-    }
-    return text.split(RegExp(r'\s+')).length;
-  }
-
-  bool get _canExport =>
-      !_isExporting &&
-          _nameController.text.trim().isNotEmpty &&
-          _bodyController.text.trim().isNotEmpty;
-
   @override
   Widget build(BuildContext context) {
-    final missingRequired =
-        _nameController.text.trim().isEmpty ||
-            _bodyController.text.trim().isEmpty;
-
+    final resumes =
+        ref.watch(resumesListProvider).asData?.value ?? const <Resume>[];
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -59,18 +152,46 @@ class _CoverLetterBuilderScreenState extends State<CoverLetterBuilderScreen> {
       ),
       body: ListView(
         padding: const EdgeInsets.all(AppTheme.horizontalScreenInset),
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         children: [
           const Text(
-            'Drafted and exported offline on your device.',
+            'Draft and export locally. Nothing is sent to a service.',
             style: TextStyle(color: AppColors.secondaryText),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 12),
+          if (resumes.isNotEmpty)
+            PopupMenuButton<Resume>(
+              onSelected: _fillFromResume,
+              itemBuilder: (context) => [
+                for (final resume in resumes)
+                  PopupMenuItem(value: resume, child: Text(resume.title)),
+              ],
+              child: const ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.person_search_outlined),
+                title: Text('Fill name and role from a saved CV'),
+              ),
+            ),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final starter in _starters.entries)
+                ActionChip(
+                  label: Text('${starter.key} starter'),
+                  onPressed: _bodyController.text.trim().isNotEmpty
+                      ? null
+                      : () {
+                    _bodyController.text = starter.value;
+                    _changed();
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
           TextField(
             key: const ValueKey('cover_letter_name'),
             controller: _nameController,
             textCapitalization: TextCapitalization.words,
-            onChanged: (_) => setState(() {}),
+            onChanged: (_) => _changed(),
             decoration: const InputDecoration(labelText: 'Your name'),
           ),
           const SizedBox(height: 12),
@@ -78,13 +199,23 @@ class _CoverLetterBuilderScreenState extends State<CoverLetterBuilderScreen> {
             key: const ValueKey('cover_letter_role'),
             controller: _roleController,
             textCapitalization: TextCapitalization.sentences,
+            onChanged: (_) => _changed(),
             decoration: const InputDecoration(labelText: 'Role (optional)'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const ValueKey('cover_letter_company'),
+            controller: _companyController,
+            textCapitalization: TextCapitalization.words,
+            onChanged: (_) => _changed(),
+            decoration: const InputDecoration(labelText: 'Company (optional)'),
           ),
           const SizedBox(height: 12),
           TextField(
             key: const ValueKey('cover_letter_recipient'),
             textCapitalization: TextCapitalization.sentences,
             controller: _recipientController,
+            onChanged: (_) => _changed(),
             decoration: const InputDecoration(
               labelText: 'Greeting (optional)',
               hintText: 'Dear Hiring Manager,',
@@ -95,77 +226,79 @@ class _CoverLetterBuilderScreenState extends State<CoverLetterBuilderScreen> {
             key: const ValueKey('cover_letter_body'),
             controller: _bodyController,
             minLines: 8,
-            maxLines: null,
-            keyboardType: TextInputType.multiline,
+            maxLines: 14,
             textCapitalization: TextCapitalization.sentences,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
+            onChanged: (_) => _changed(),
+            decoration: const InputDecoration(
               labelText: 'Letter',
               alignLabelWithHint: true,
               hintText:
               'Explain your interest, relevant experience, and what you can contribute.',
-              helperText: '$_wordCount words',
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const ValueKey('cover_letter_closing'),
+            controller: _closingController,
+            onChanged: (_) => _changed(),
+            decoration: const InputDecoration(
+              labelText: 'Closing (optional)',
+              hintText: 'Sincerely,',
             ),
           ),
           const SizedBox(height: 20),
           FilledButton.icon(
             key: const ValueKey('export_cover_letter'),
-            onPressed: _canExport ? _export : null,
+            onPressed:
+            _isExporting ||
+                _nameController.text.trim().isEmpty ||
+                _bodyController.text.trim().isEmpty
+                ? null
+                : _export,
             icon: _isExporting
                 ? const SizedBox.square(
               dimension: 18,
               child: CircularProgressIndicator(strokeWidth: 2),
             )
                 : const Icon(Icons.picture_as_pdf_outlined),
-            label: const Text('Export PDF'),
+            label: const Text('Preview and export PDF'),
           ),
-          if (missingRequired) ...[
-            const SizedBox(height: 8),
-            const Text(
-              'Enter your name and letter body to export.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.secondaryText, fontSize: 12.5),
-            ),
-          ],
         ],
       ),
     );
   }
 
   Future<void> _export() async {
-    FocusScope.of(context).unfocus();
     setState(() => _isExporting = true);
     final filename = CoverLetterPdfGenerator.sanitizeFilename(
       '${_nameController.text.trim()} cover letter',
     );
     try {
-      // Pre-build PDF bytes before opening the OS print preview so
-      // rendering errors fail fast instead of hanging on a blank sheet.
-      final pdfBytes = await const CoverLetterPdfGenerator()
-          .buildPdf(
+      final bytes = await const CoverLetterPdfGenerator().buildPdf(
         name: _nameController.text,
         role: _roleController.text,
+        company: _companyController.text,
         recipient: _recipientController.text,
         body: _bodyController.text,
-      )
-          .timeout(const Duration(seconds: 15));
-
+        closing: _closingController.text,
+      );
       if (!mounted) {
         return;
       }
-
-      await Printing.layoutPdf(
-        name: '$filename.pdf',
-        onLayout: (_) async => pdfBytes,
-      );
-    } on TimeoutException {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Cover letter rendering timed out. Please try again.'),
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (context) => Scaffold(
+            appBar: AppBar(title: const Text('Cover letter preview')),
+            body: PdfPreview(
+              build: (_) async => bytes,
+              pdfFileName: '$filename.pdf',
+              canChangePageFormat: false,
+              canChangeOrientation: false,
+              canDebug: false,
+            ),
           ),
-        );
-      }
+        ),
+      );
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

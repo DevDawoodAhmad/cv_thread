@@ -14,6 +14,7 @@ import '../../widgets/local_profile_photo.dart';
 import 'data/role_recommendations.dart';
 import 'data/rewrite_presets.dart';
 import 'services/local_photo_store.dart';
+import 'widgets/month_year_picker.dart';
 import '../templates/template_catalog.dart';
 import '../smart_phrases/smart_phrase_bank_sheet.dart';
 import '../export/services/bracket_placeholder_finder.dart';
@@ -32,11 +33,15 @@ class UserDetailsEditorScreen extends ConsumerStatefulWidget {
   const UserDetailsEditorScreen({
     required this.resumeId,
     this.initialStep = 0,
+    this.returnOnSave = false,
     super.key,
   });
 
   final int resumeId;
   final int initialStep;
+
+  /// Used by "Fix" and "Review" links: save, then go back to the caller.
+  final bool returnOnSave;
 
   @override
   ConsumerState<UserDetailsEditorScreen> createState() =>
@@ -100,57 +105,68 @@ class _UserDetailsEditorScreenState
       _hydratePersonalDetails(data);
     }
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text('User Details'),
+    return PopScope(
+      canPop: data == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          _handleBack();
+        }
+      },
+      child: Scaffold(
         backgroundColor: AppColors.background,
-        surfaceTintColor: Colors.transparent,
-        actions: [
-          if (data != null)
-            IconButton(
-              key: const ValueKey('manage_resume_sections'),
-              tooltip: 'Manage sections',
-              onPressed: _isSaving ? null : _manageSections,
-              icon: const Icon(Icons.tune),
+        appBar: AppBar(
+          title: const Text('User Details'),
+          backgroundColor: AppColors.background,
+          surfaceTintColor: Colors.transparent,
+          actions: [
+            if (data != null)
+              IconButton(
+                key: const ValueKey('manage_resume_sections'),
+                tooltip: 'Manage sections',
+                onPressed: _isSaving ? null : _manageSections,
+                icon: const Icon(Icons.tune),
+              ),
+          ],
+        ),
+        body: SafeArea(
+          top: false,
+          child: editor.when(
+            loading: () => const Center(
+              child: CircularProgressIndicator(color: AppColors.primary),
             ),
-        ],
-      ),
-      body: SafeArea(
-        top: false,
-        child: editor.when(
-          loading: () => const Center(
-            child: CircularProgressIndicator(color: AppColors.primary),
-          ),
-          error: (error, stackTrace) => _EditorLoadError(
-            error: error,
-            onRetry: () => ref
-                .read(resumeEditorProvider(widget.resumeId).notifier)
-                .reload(),
-          ),
-          data: (resumeData) => Column(
-            children: [
-              _EditorStepper(
-                stepNames: _stepNamesFor(resumeData),
-                currentStep: _currentStep,
-                onStepSelected: _jumpToStep,
-              ),
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-                  child: _buildCurrentStep(resumeData),
+            error: (error, stackTrace) => _EditorLoadError(
+              error: error,
+              onRetry: () => ref
+                  .read(resumeEditorProvider(widget.resumeId).notifier)
+                  .reload(),
+            ),
+            data: (resumeData) => Column(
+              children: [
+                _EditorStepper(
+                  stepNames: _stepNamesFor(resumeData),
+                  currentStep: _currentStep,
+                  onStepSelected: _jumpToStep,
                 ),
-              ),
-            ],
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                    child: _buildCurrentStep(resumeData),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-      ),
-      bottomNavigationBar: data == null
-          ? null
-          : _EditorBottomBar(
-        isSaving: _isSaving,
-        onBack: _goBack,
-        onContinue: () => _saveAndContinue(data),
+        bottomNavigationBar: data == null
+            ? null
+            : _EditorBottomBar(
+          isSaving: _isSaving,
+          onBack: _handleBack,
+          onContinue: () => _saveAndContinue(data),
+          continueLabel: widget.returnOnSave
+              ? 'Save and return'
+              : 'Save and continue',
+        ),
       ),
     );
   }
@@ -182,9 +198,7 @@ class _UserDetailsEditorScreenState
         data,
         type: 'education',
         title: 'Education',
-        addLabel: (data.sectionOf('education')?.entries.isEmpty ?? true)
-            ? 'Add education'
-            : 'Add another education',
+        addLabel: 'Add another education',
         emptyMessage: 'Add a degree, course, or other education.',
         entryTitleLabel: 'Degree',
         entrySubtitleLabel: 'Institution',
@@ -193,9 +207,7 @@ class _UserDetailsEditorScreenState
         data,
         type: 'experience',
         title: 'Experience',
-        addLabel: (data.sectionOf('experience')?.entries.isEmpty ?? true)
-            ? 'Add experience'
-            : 'Add another experience',
+        addLabel: 'Add another experience',
         emptyMessage: 'Add a role to highlight your experience.',
         entryTitleLabel: 'Role / Title',
         entrySubtitleLabel: 'Company',
@@ -276,6 +288,8 @@ class _UserDetailsEditorScreenState
                 key:
                 'personal_link_${label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_')}',
                 keyboardType: TextInputType.url,
+                errorText: _urlError(_linkControllers[label]!.text),
+                onChanged: (_) => setState(() {}),
               ),
         ],
         if (!_recommendationsDismissed &&
@@ -595,16 +609,15 @@ class _UserDetailsEditorScreenState
                 ),
             ],
           ),
-          if (!recommendation.linkLabels.every(_visibleLinkLabels.contains))
-            TextButton.icon(
-              key: const ValueKey('apply_recommended_links'),
-              onPressed: () => setState(() {
-                _linksExpanded = true;
-                _visibleLinkLabels.addAll(recommendation.linkLabels);
-              }),
-              icon: const Icon(Icons.add_link, size: 18),
-              label: const Text('Add these optional link fields'),
-            ),
+          TextButton.icon(
+            key: const ValueKey('apply_recommended_links'),
+            onPressed: () => setState(() {
+              _linksExpanded = true;
+              _visibleLinkLabels.addAll(recommendation.linkLabels);
+            }),
+            icon: const Icon(Icons.add_link, size: 18),
+            label: const Text('Add these optional link fields'),
+          ),
           const SizedBox(height: 4),
           Text(
             'Smart Phrase priorities: '
@@ -619,7 +632,7 @@ class _UserDetailsEditorScreenState
             onPressed: () => _applyRecommendedPhrase(data, recommendation),
             icon: const Icon(Icons.add_comment_outlined, size: 18),
             label: const Text(
-              'Add starter bullet to Experience',
+              'Insert a local starter phrase',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
@@ -683,14 +696,7 @@ class _UserDetailsEditorScreenState
       await ref
           .read(resumeEditorProvider(widget.resumeId).notifier)
           .addBullet(entryId, options.first.content);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Starter bullet added to Experience.'),
-            duration: Duration(seconds: 2),
-          ),
-        );
-      }
+      await _jumpToStep(2);
     } catch (error) {
       _showError('Could not insert a recommended phrase: $error');
     }
@@ -703,6 +709,7 @@ class _UserDetailsEditorScreenState
         TextInputType? keyboardType,
         int maxLines = 1,
         ValueChanged<String>? onChanged,
+        String? errorText,
       }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
@@ -717,9 +724,23 @@ class _UserDetailsEditorScreenState
             : TextCapitalization.words,
         maxLines: maxLines,
         onChanged: onChanged,
-        decoration: InputDecoration(labelText: label),
+        decoration: InputDecoration(labelText: label, errorText: errorText),
       ),
     );
+  }
+
+  String? _urlError(String value) {
+    final text = value.trim();
+    if (text.isEmpty) {
+      return null;
+    }
+    final uri = Uri.tryParse(text.contains('://') ? text : 'https://$text');
+    final valid =
+        !text.contains(' ') &&
+            uri != null &&
+            (uri.scheme == 'http' || uri.scheme == 'https') &&
+            uri.host.contains('.');
+    return valid ? null : 'Enter a valid link, e.g. github.com/yourname';
   }
 
   void _hydratePersonalDetails(ResumeEditorData data) {
@@ -864,6 +885,11 @@ class _UserDetailsEditorScreenState
         await ref
             .read(resumeEditorProvider(widget.resumeId).notifier)
             .addBullet(entryId, phrase.content);
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('Phrase added.')));
+        }
       },
     ).then((_) {});
   }
@@ -918,6 +944,10 @@ class _UserDetailsEditorScreenState
     try {
       await _saveCurrentStep(data);
       if (!mounted) {
+        return;
+      }
+      if (widget.returnOnSave) {
+        Navigator.of(context).pop();
         return;
       }
       if (_currentStep < _stepNamesFor(data).length - 1) {
@@ -1015,11 +1045,58 @@ class _UserDetailsEditorScreenState
     }
   }
 
-  void _goBack() {
-    if (_currentStep > 0) {
+  /// System back, app bar back and the Back button all come here.
+  Future<void> _handleBack() async {
+    final data = ref.read(resumeEditorProvider(widget.resumeId)).asData?.value;
+    if (_isSaving) {
+      return;
+    }
+    if (data == null) {
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() => _isSaving = true);
+    var saved = false;
+    try {
+      await _saveCurrentStep(data);
+      saved = true;
+    } catch (error) {
+      if (mounted) {
+        final discard = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Discard changes?'),
+            content: Text('This step could not be saved. $error'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('Keep editing'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: const Text('Discard'),
+              ),
+            ],
+          ),
+        );
+        saved = discard == true;
+        if (saved) {
+          _entryDrafts.clear();
+          _bulletDrafts.clear();
+        }
+      }
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() => _isSaving = false);
+    if (!saved) {
+      return;
+    }
+    if (!widget.returnOnSave && _currentStep > 0) {
       setState(() => _currentStep--);
     } else {
-      Navigator.of(context).maybePop();
+      Navigator.of(context).pop();
     }
   }
 
@@ -1655,7 +1732,7 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
             children: [
               Expanded(
                 child: _entryField(
-                  'Start',
+                  'Start date',
                   _startDateController,
                   field: 'startDate',
                   entryId: entryId,
@@ -1665,7 +1742,7 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
               const SizedBox(width: 10),
               Expanded(
                 child: _entryField(
-                  'End',
+                  'End date',
                   _endDateController,
                   field: 'endDate',
                   entryId: entryId,
@@ -1752,7 +1829,7 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
           errorText: field == 'endDate' ? _dateOrderError : null,
           helperText: field == 'endDate'
               ? _dateOrderInfo ??
-              'Same or later month.'
+              'Choose the same month or a later month than the start date.'
               : null,
           suffixIcon: isDate
               ? const Icon(Icons.calendar_today_outlined, size: 18)
@@ -1767,92 +1844,42 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
     if (field == 'endDate' && _isCurrent) {
       return;
     }
-    final startDate = field == 'endDate'
-        ? _parseStoredDate(_startDateController.text)
-        : null;
-    final maxDate = DateTime(2100);
-    final rawMinDate = startDate != null
-        ? DateTime(startDate.year, startDate.month, 1)
-        : DateTime(1950);
-    final minDate = rawMinDate.isAfter(maxDate) ? maxDate : rawMinDate;
-    final rawInitial = _parseStoredDate(controller.text) ?? DateTime.now();
-    final initialDate = rawInitial.isBefore(minDate)
-        ? minDate
-        : (rawInitial.isAfter(maxDate) ? maxDate : rawInitial);
-    final selectedDate = await showDatePicker(
+    final now = DateTime(DateTime.now().year, DateTime.now().month);
+    final isEnd = field == 'endDate';
+    final start = isEnd ? _parseStoredDate(_startDateController.text) : null;
+    final first = start ?? DateTime(1950);
+    var last = isEnd && widget.sectionType != 'experience'
+        ? DateTime(now.year + 8, 12)
+        : now;
+    if (last.isBefore(first)) {
+      last = first;
+    }
+    final result = await showMonthYearPicker(
       context: context,
-      initialDate: initialDate,
-      firstDate: minDate,
-      lastDate: maxDate,
-      helpText: field == 'startDate' ? 'Select start date' : 'Select end date',
-      initialEntryMode: DatePickerEntryMode.calendar,
-      builder: (context, child) => Theme(
-        data: Theme.of(context).copyWith(
-          colorScheme: const ColorScheme.dark(
-            primary: AppColors.primary,
-            onPrimary: AppColors.background,
-            primaryContainer: AppColors.primary,
-            onPrimaryContainer: AppColors.background,
-            surface: AppColors.surface,
-            onSurface: AppColors.primaryText,
-          ),
-          dialogTheme: const DialogThemeData(
-            backgroundColor: AppColors.surface,
-          ),
-          datePickerTheme: DatePickerThemeData(
-            backgroundColor: AppColors.surface,
-            headerBackgroundColor: AppColors.raisedSurface,
-            headerForegroundColor: AppColors.primaryText,
-            dayBackgroundColor: WidgetStateProperty.resolveWith(
-                  (states) => states.contains(WidgetState.selected)
-                  ? AppColors.primary
-                  : Colors.transparent,
-            ),
-            dayForegroundColor: WidgetStateProperty.resolveWith(
-                  (states) => states.contains(WidgetState.selected)
-                  ? AppColors.background
-                  : AppColors.primaryText,
-            ),
-            todayForegroundColor: WidgetStatePropertyAll(AppColors.primary),
-            todayBorder: BorderSide(color: AppColors.primary),
-          ),
-        ),
-        child: child!,
-      ),
+      title: isEnd ? 'Select end date' : 'Select start date',
+      initialDate: _parseStoredDate(controller.text) ?? now,
+      firstDate: first,
+      lastDate: last,
     );
-    if (selectedDate == null || !mounted) {
+    if (result == null || !mounted) {
       return;
     }
-    if (field == 'endDate') {
-      final startDate = _parseStoredDate(_startDateController.text);
-      if (startDate != null &&
-          DateTime(
-            selectedDate.year,
-            selectedDate.month,
-          ).isBefore(DateTime(startDate.year, startDate.month))) {
-        setState(() {
-          _dateOrderError = 'End date cannot be before start date.';
-          _dateOrderInfo = null;
-        });
-        return;
-      }
-    }
+    final selected = result.date;
     final previousEndDate = _parseStoredDate(_endDateController.text);
     setState(() {
-      controller.text =
-      '${_monthNames[selectedDate.month - 1]} ${selectedDate.year}';
-      _dateOrderError = null;
+      controller.text = selected == null
+          ? ''
+          : '${_monthNames[selected.month - 1]} ${selected.year}';
       _dateOrderInfo = null;
-      if (field == 'startDate' &&
+      if (!isEnd &&
+          selected != null &&
           previousEndDate != null &&
-          DateTime(
-            previousEndDate.year,
-            previousEndDate.month,
-          ).isBefore(DateTime(selectedDate.year, selectedDate.month))) {
+          previousEndDate.isBefore(selected)) {
         _endDateController.clear();
         _dateOrderInfo =
         'End date cleared because it was before the new start date.';
       }
+      _dateOrderError = _dateOrderErrorForCurrentValues();
     });
     _emitDraft();
   }
@@ -1880,7 +1907,7 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
                   key: ValueKey('bullet-field-$id'),
                   controller: controller,
                   minLines: 1,
-                  maxLines: null,
+                  maxLines: 3,
                   decoration: const InputDecoration(
                     hintText: 'Describe the impact',
                   ),
@@ -1976,7 +2003,7 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
               key: ValueKey('new-bullet-$entryId'),
               controller: _newBulletController,
               minLines: 1,
-              maxLines: null,
+              maxLines: 3,
               decoration: const InputDecoration(hintText: 'Add a bullet'),
               onSubmitted: (_) => _submitBullet(entryId),
             ),
@@ -2035,13 +2062,8 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
     }
     final startDate = _parseStoredDate(_startDateController.text);
     final endDate = _parseStoredDate(_endDateController.text);
-    return startDate != null &&
-        endDate != null &&
-        DateTime(
-          endDate.year,
-          endDate.month,
-        ).isBefore(DateTime(startDate.year, startDate.month))
-        ? 'End date cannot be before start date.'
+    return startDate != null && endDate != null && endDate.isBefore(startDate)
+        ? 'End date cannot be before the start date.'
         : null;
   }
 
@@ -2124,10 +2146,7 @@ class _EntryDraft {
     if (start == null || end == null) {
       return true;
     }
-    return !DateTime(
-      end.year,
-      end.month,
-    ).isBefore(DateTime(start.year, start.month));
+    return !end.isBefore(start);
   }
 
   Entry toEntry(Entry original) {
@@ -2147,8 +2166,10 @@ class _EditorBottomBar extends StatelessWidget {
     required this.isSaving,
     required this.onBack,
     required this.onContinue,
+    required this.continueLabel,
   });
 
+  final String continueLabel;
   final bool isSaving;
   final VoidCallback onBack;
   final VoidCallback onContinue;
@@ -2182,7 +2203,7 @@ class _EditorBottomBar extends StatelessWidget {
                     color: AppColors.background,
                   ),
                 )
-                    : const Text('Save and continue'),
+                    : Text(continueLabel),
               ),
             ),
           ],

@@ -37,7 +37,7 @@ class SmartToolsScreen extends StatelessWidget {
               icon: Icons.format_quote_rounded,
               title: 'Smart Phrase Bank',
               description:
-                  'Find strong, role-focused action phrases for your experience.',
+              'Find strong, role-focused action phrases for your experience.',
               onTap: () => SmartPhraseBankSheet.show(
                 context,
                 onPhraseSelected: (phrase) async {
@@ -60,7 +60,7 @@ class SmartToolsScreen extends StatelessWidget {
               icon: Icons.mail_outline_rounded,
               title: 'Cover Letter Builder',
               description:
-                  'Create a tailored letter and export a PDF entirely offline.',
+              'Create a tailored letter and export a PDF entirely offline.',
               onTap: () => Navigator.of(context).push<void>(
                 MaterialPageRoute<void>(
                   builder: (context) => const CoverLetterBuilderScreen(),
@@ -72,7 +72,7 @@ class SmartToolsScreen extends StatelessWidget {
               icon: Icons.fact_check_outlined,
               title: 'ATS Checker',
               description:
-                  'Run an offline checklist for common ATS-friendly details.',
+              'Run an offline checklist for common ATS-friendly details.',
               onTap: () => Navigator.of(context).push<void>(
                 MaterialPageRoute<void>(
                   builder: (context) => const AtsCheckerScreen(),
@@ -93,7 +93,7 @@ class SmartToolsScreen extends StatelessWidget {
                   SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'Works offline with local SQLite data. \$0/month — no paid AI APIs or runtime keys.',
+                      'Works fully offline. Your CV stays on this device.',
                       style: TextStyle(
                         color: AppColors.secondaryText,
                         height: 1.45,

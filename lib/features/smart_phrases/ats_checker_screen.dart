@@ -192,7 +192,7 @@ class _AtsCheckerScreenState extends ConsumerState<AtsCheckerScreen> {
                     ),
                     const SizedBox(height: 5),
                     Text(
-                      'Deterministic checklist score out of ${report.maximumScore}.',
+                      'Offline checklist score out of ${report.maximumScore}.',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: AppColors.secondaryText,
                       ),
@@ -203,6 +203,21 @@ class _AtsCheckerScreenState extends ConsumerState<AtsCheckerScreen> {
             ],
           ),
         ),
+        if (report.warnings.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0x2EFF7A66),
+              borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+            ),
+            child: Text(
+              report.warnings.map((warning) => '• $warning').join('\n'),
+              style: const TextStyle(color: AppColors.primaryText, height: 1.5),
+            ),
+          ),
+        ],
         const SizedBox(height: 20),
         Text(
           'Checklist',
@@ -241,9 +256,9 @@ class _AtsCheckerScreenState extends ConsumerState<AtsCheckerScreen> {
                               check.title,
                               style: Theme.of(context).textTheme.titleSmall
                                   ?.copyWith(
-                                    color: AppColors.primaryText,
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                                color: AppColors.primaryText,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                           Text(
@@ -274,6 +289,7 @@ class _AtsCheckerScreenState extends ConsumerState<AtsCheckerScreen> {
                             MaterialPageRoute<void>(
                               builder: (context) => UserDetailsEditorScreen(
                                 resumeId: resumeId,
+                                returnOnSave: true,
                                 initialStep: _editorStepForSection(
                                   check.sectionType,
                                 ),

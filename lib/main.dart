@@ -3,24 +3,65 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/app_config.dart';
 import 'core/theme/app_theme.dart';
-import 'features/shell/main_shell_screen.dart';
+import 'data/daos/app_preferences_dao.dart';
+import 'data/local/app_database.dart';
 import 'features/onboarding/onboarding_screen.dart';
+import 'features/shell/main_shell_screen.dart';
 
-void main() {
-  runApp(const ProviderScope(child: CvThreadApp()));
+const _onboardingDoneKey = 'onboarding_done';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  var onboardingDone = false;
+  try {
+    final database = await AppDatabase.instance.database;
+    onboardingDone = await AppPreferencesDao(
+      database,
+    ).getBool(_onboardingDoneKey);
+  } catch (error) {
+    debugPrint('Could not read the onboarding setting: $error');
+  }
+  runApp(
+    ProviderScope(
+      child: CvThreadApp(
+        initialRoute: onboardingDone ? '/home' : '/onboarding',
+      ),
+    ),
+  );
+}
+
+Future<void> _saveOnboardingDone() async {
+  try {
+    final database = await AppDatabase.instance.database;
+    await AppPreferencesDao(database).setBool(_onboardingDoneKey, true);
+  } catch (error) {
+    debugPrint('Could not save the onboarding setting: $error');
+  }
 }
 
 class CvThreadApp extends StatelessWidget {
-  const CvThreadApp({super.key});
+  const CvThreadApp({this.initialRoute = '/onboarding', super.key});
+
+  final String initialRoute;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: AppConfig.appName,
       theme: AppTheme.dark,
-      initialRoute: '/onboarding',
+      initialRoute: initialRoute,
+      // Without this, "/home" would also push "/" and its parents.
+      onGenerateInitialRoutes: (route) => [
+        MaterialPageRoute<void>(
+          settings: RouteSettings(name: route),
+          builder: (context) => route == '/home'
+              ? const MainShellScreen()
+              : const OnboardingScreen(onFinished: _saveOnboardingDone),
+        ),
+      ],
       routes: {
-        '/onboarding': (context) => const OnboardingScreen(),
+        '/onboarding': (context) =>
+        const OnboardingScreen(onFinished: _saveOnboardingDone),
         '/home': (context) => const MainShellScreen(),
       },
     );

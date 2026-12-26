@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -19,9 +20,14 @@ import 'services/bracket_placeholder_finder.dart';
 import '../import_export/resume_json_codec.dart';
 
 class ExportResumeScreen extends ConsumerStatefulWidget {
-  const ExportResumeScreen({required this.resumeId, super.key});
+  const ExportResumeScreen({
+    required this.resumeId,
+    this.textScale = 1,
+    super.key,
+  });
 
   final int resumeId;
+  final double textScale;
 
   @override
   ConsumerState<ExportResumeScreen> createState() => _ExportResumeScreenState();
@@ -67,6 +73,15 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
         title: const Text('Export'),
         backgroundColor: AppColors.background,
         surfaceTintColor: Colors.transparent,
+        actions: [
+          TextButton.icon(
+            key: const ValueKey('export_done'),
+            onPressed: () =>
+                Navigator.of(context).popUntil((route) => route.isFirst),
+            icon: const Icon(Icons.home_outlined),
+            label: const Text('Home'),
+          ),
+        ],
       ),
       body: editor.when(
         loading: () => const Center(
@@ -127,9 +142,9 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
                           'Your CV is ready',
                           style: Theme.of(context).textTheme.titleLarge
                               ?.copyWith(
-                                color: AppColors.primaryText,
-                                fontWeight: FontWeight.w700,
-                              ),
+                            color: AppColors.primaryText,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                         const SizedBox(height: 4),
                         Text(
@@ -194,7 +209,7 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
               children: [
                 Text(
                   '${placeholders.length} bracket placeholder'
-                  '${placeholders.length == 1 ? '' : 's'} still need your details.',
+                      '${placeholders.length == 1 ? ' still needs' : 's still need'} your details.',
                   style: Theme.of(context).textTheme.titleSmall?.copyWith(
                     color: AppColors.primaryText,
                     fontWeight: FontWeight.w700,
@@ -203,7 +218,7 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
                 const SizedBox(height: 4),
                 Text(
                   'For example: ${placeholders.first.token} · '
-                  '${placeholders.first.sectionTitle}',
+                      '${placeholders.first.sectionTitle}',
                   style: const TextStyle(color: AppColors.secondaryText),
                 ),
                 TextButton.icon(
@@ -212,6 +227,7 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
                     MaterialPageRoute<void>(
                       builder: (context) => UserDetailsEditorScreen(
                         resumeId: widget.resumeId,
+                        returnOnSave: true,
                         initialStep: _editorStepForSection(
                           placeholders.first.sectionType,
                         ),
@@ -236,13 +252,13 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
             style: FilledButton.styleFrom(shape: const StadiumBorder()),
             icon: _isExporting
                 ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppColors.background,
-                    ),
-                  )
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: AppColors.background,
+              ),
+            )
                 : const Icon(Icons.picture_as_pdf_outlined),
             label: Text(kIsWeb ? 'Download PDF' : 'Save & Preview PDF'),
           ),
@@ -319,9 +335,9 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
                           'Cover Letter / ATS Checklist',
                           style: Theme.of(context).textTheme.titleSmall
                               ?.copyWith(
-                                color: AppColors.primaryText,
-                                fontWeight: FontWeight.w600,
-                              ),
+                            color: AppColors.primaryText,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                         const SizedBox(height: 4),
                         Text(
@@ -354,12 +370,19 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
   Future<void> _primaryExport(ResumeEditorData data, String filename) async {
     await _runExport(() async {
       if (kIsWeb) {
-        final bytes = await _generator.buildPdf(data);
+        final bytes = await _generator.buildPdf(data, textScale: widget.textScale);
         await Printing.sharePdf(bytes: bytes, filename: '$filename.pdf');
       } else {
+        // Build first, so a layout error is reported instead of leaving the
+        // system print dialog loading forever.
+        final bytes = await _generator.buildPdf(
+          data,
+          textScale: widget.textScale,
+        );
         await Printing.layoutPdf(
           name: '$filename.pdf',
-          onLayout: (_) => _generator.buildPdf(data),
+          format: PdfPageFormat.a4,
+          onLayout: (_) async => bytes,
         );
       }
     }, format: 'PDF');
@@ -367,16 +390,21 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
 
   Future<void> _printOrSave(ResumeEditorData data, String filename) async {
     await _runExport(() async {
+      final bytes = await _generator.buildPdf(
+        data,
+        textScale: widget.textScale,
+      );
       await Printing.layoutPdf(
         name: '$filename.pdf',
-        onLayout: (_) => _generator.buildPdf(data),
+        format: PdfPageFormat.a4,
+        onLayout: (_) async => bytes,
       );
     }, format: 'PDF');
   }
 
   Future<void> _share(ResumeEditorData data, String filename) async {
     await _runExport(() async {
-      final bytes = await _generator.buildPdf(data);
+      final bytes = await _generator.buildPdf(data, textScale: widget.textScale);
       await Printing.sharePdf(bytes: bytes, filename: '$filename.pdf');
     }, format: 'PDF');
   }
@@ -392,7 +420,7 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
             XFile.fromData(
               bytes,
               mimeType:
-                  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+              'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
               name: docxName,
             ),
           ],
@@ -425,10 +453,13 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
   }
 
   Future<void> _runExport(
-    Future<void> Function() action, {
-    required String format,
-  }) async {
-    if (_isExporting) {
+      Future<void> Function() action, {
+        required String format,
+      }) async {
+    if (_isExporting || !await _confirmPlaceholders(format)) {
+      return;
+    }
+    if (!mounted) {
       return;
     }
     _wasBackgrounded = false;
@@ -450,7 +481,7 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
     }
     final notificationsEnabled =
         ref.read(notificationPreferencesProvider).asData?.value.enabled ??
-        false;
+            false;
     if (completed && _wasBackgrounded && notificationsEnabled) {
       try {
         await ref
@@ -468,6 +499,36 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
         }
       }
     }
+  }
+
+  Future<bool> _confirmPlaceholders(String format) async {
+    final data = ref.read(resumeEditorProvider(widget.resumeId)).asData?.value;
+    if (format == 'JSON' ||
+        data == null ||
+        _placeholderFinder.find(data).isEmpty) {
+      return true;
+    }
+    final proceed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Export with placeholders?'),
+        content: const Text(
+          'Text such as [X hours] is still in your CV and will appear in the '
+              'exported file.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Go back'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Export anyway'),
+          ),
+        ],
+      ),
+    );
+    return proceed == true;
   }
 
   int _editorStepForSection(String sectionType) =>

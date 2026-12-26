@@ -67,7 +67,9 @@ void main() {
         ),
       ],
     );
-    final pdf = await const ResumePdfGenerator().buildPdf(document);
+    final pdf = await const ResumePdfGenerator(
+      useBundledFonts: false,
+    ).buildPdf(document);
     final renderedText = _extractCompressedPdfText(pdf);
 
     for (final expectedText in [
@@ -121,7 +123,7 @@ void main() {
 
   test(
     'builds a selectable-text A4 PDF from the saved resume hierarchy',
-    () async {
+        () async {
       final bytes = await const ResumePdfGenerator().buildPdf(
         _completeResume(),
       );
@@ -133,7 +135,7 @@ void main() {
 
   test(
     'long CV exports retain later content across PDF pages and DOCX tables',
-    () async {
+        () async {
       final source = _completeResume();
       final experience = source.sectionOf('experience')!;
       final longExperience = ResumeEditorSection(
@@ -157,7 +159,7 @@ void main() {
                     id: 1000 + index * 3 + bulletIndex,
                     entryId: 100 + index,
                     content:
-                        'Delivered reliable offline-first tools for complex '
+                    'Delivered reliable offline-first tools for complex '
                         'workflows, improving team throughput by ${index + 1}%.',
                     sortOrder: bulletIndex,
                   ),
@@ -287,7 +289,7 @@ void main() {
 
   test(
     'template metadata identifies photo support and ATS no-photo layouts',
-    () {
+        () {
       final templates = {
         for (final template in cvTemplateOptions) template.id: template,
       };
@@ -368,14 +370,14 @@ void main() {
     expect(
       completeReport.checks.fold<int>(
         0,
-        (total, check) => total + check.points,
+            (total, check) => total + check.points,
       ),
       completeReport.score,
     );
     expect(
       completeReport.checks.fold<int>(
         0,
-        (total, check) => total + check.maximumPoints,
+            (total, check) => total + check.maximumPoints,
       ),
       completeReport.maximumScore,
     );
@@ -398,17 +400,17 @@ void main() {
   });
 
   testWidgets('Tools ATS card opens the offline saved-resume checklist', (
-    tester,
-  ) async {
+      tester,
+      ) async {
     final resume = _completeResume().resume;
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           resumesListProvider.overrideWith(
-            () => _MemoryResumesListNotifier([resume]),
+                () => _MemoryResumesListNotifier([resume]),
           ),
           resumeEditorRepositoryProvider.overrideWith(
-            (ref) async => _MemoryResumeEditorRepository(_completeResume()),
+                (ref) async => _MemoryResumeEditorRepository(_completeResume()),
           ),
         ],
         child: MaterialApp(
@@ -431,17 +433,17 @@ void main() {
   });
 
   testWidgets('Export screen sanitizes its filename and opens its ATS link', (
-    tester,
-  ) async {
+      tester,
+      ) async {
     final document = _completeResume();
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           resumesListProvider.overrideWith(
-            () => _MemoryResumesListNotifier([document.resume]),
+                () => _MemoryResumesListNotifier([document.resume]),
           ),
           resumeEditorRepositoryProvider.overrideWith(
-            (ref) async => _MemoryResumeEditorRepository(document),
+                (ref) async => _MemoryResumeEditorRepository(document),
           ),
         ],
         child: MaterialApp(
@@ -615,7 +617,7 @@ ResumeEditorData _completeResume() {
                 id: 3,
                 entryId: 1,
                 content:
-                    'Summary: Builds reliable software for complex workflows.',
+                'Summary: Builds reliable software for complex workflows.',
                 sortOrder: 2,
               ),
             ],
@@ -632,14 +634,14 @@ ResumeEditorData _completeResume() {
                 id: 4,
                 entryId: 2,
                 content:
-                    'Built API services for 120,000 users and reduced latency by 35%.',
+                'Built API services for 120,000 users and reduced latency by 35%.',
                 sortOrder: 0,
               ),
               Bullet(
                 id: 5,
                 entryId: 2,
                 content:
-                    'Led a team of six engineers to deliver reliable releases every month.',
+                'Led a team of six engineers to deliver reliable releases every month.',
                 sortOrder: 1,
               ),
             ],

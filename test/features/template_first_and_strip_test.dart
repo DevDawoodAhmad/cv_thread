@@ -10,8 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   testWidgets('creation saves the selected template before opening details', (
-    tester,
-  ) async {
+      tester,
+      ) async {
     final repository = _MemoryResumeRepository();
     Resume? openedResume;
     await tester.pumpWidget(
@@ -58,8 +58,8 @@ void main() {
   });
 
   testWidgets('persistent selector shows captions and changes the template', (
-    tester,
-  ) async {
+      tester,
+      ) async {
     var selectedTemplateId = 'modern';
     await tester.pumpWidget(
       MaterialApp(
@@ -78,7 +78,7 @@ void main() {
     );
 
     expect(find.text('2-Col · Photo'), findsWidgets);
-    expect(find.text('Bold header, balanced sidebar'), findsOneWidget);
+    expect(find.text('Bold top bar, crisp layout'), findsOneWidget);
     await tester.drag(
       find.byKey(const ValueKey('bottom_template_strip')),
       const Offset(-500, 0),
@@ -89,7 +89,7 @@ void main() {
 
     expect(selectedTemplateId, 'ats_clean');
     expect(find.text('1-Col · ATS / No-Photo'), findsWidgets);
-    expect(find.text('Plain, scanner-friendly layout'), findsOneWidget);
+    expect(find.text('Scanner-friendly single col'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
@@ -109,10 +109,10 @@ class _MemoryResumeRepository implements ResumeRepository {
 
   @override
   Future<Resume> duplicate(
-    int id, {
-    required String title,
-    required String timestamp,
-  }) => throw UnimplementedError();
+      int id, {
+        required String title,
+        required String timestamp,
+      }) => throw UnimplementedError();
 
   @override
   Future<List<Resume>> getAll() async => List.of(_resumes);

@@ -31,4 +31,22 @@ class AppPreferencesDao {
       'preference_value': value ? 'true' : 'false',
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
+
+  Future<String?> getString(String key) async {
+    final rows = await _database.query(
+      'app_preferences',
+      columns: ['preference_value'],
+      where: 'preference_key = ?',
+      whereArgs: [key],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : rows.single['preference_value'] as String?;
+  }
+
+  Future<void> setString(String key, String value) async {
+    await _database.insert('app_preferences', {
+      'preference_key': key,
+      'preference_value': value,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
 }

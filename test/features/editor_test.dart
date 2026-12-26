@@ -66,8 +66,8 @@ void main() {
   });
 
   testWidgets('five-step editor leaves template switching to Preview', (
-    tester,
-  ) async {
+      tester,
+      ) async {
     final editorRepository = _MemoryResumeEditorRepository();
     await _mountEditor(tester, editorRepository);
 
@@ -79,8 +79,8 @@ void main() {
   });
 
   testWidgets('role recommendations remain within a narrow editor viewport', (
-    tester,
-  ) async {
+      tester,
+      ) async {
     tester.view.physicalSize = const Size(320, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -103,8 +103,8 @@ void main() {
   });
 
   testWidgets('custom sections can be named and opened in the editor', (
-    tester,
-  ) async {
+      tester,
+      ) async {
     final editorRepository = _MemoryResumeEditorRepository();
     await _mountEditor(tester, editorRepository);
 
@@ -162,8 +162,8 @@ void main() {
   });
 
   testWidgets('stepper saves current experience entries to the repository', (
-    tester,
-  ) async {
+      tester,
+      ) async {
     final editorRepository = _MemoryResumeEditorRepository();
     await _mountEditor(tester, editorRepository);
 
@@ -200,8 +200,8 @@ void main() {
   });
 
   testWidgets('date fields use the themed picker and save a month value', (
-    tester,
-  ) async {
+      tester,
+      ) async {
     final editorRepository = _MemoryResumeEditorRepository();
     await _mountEditor(tester, editorRepository);
 
@@ -217,22 +217,7 @@ void main() {
     await tester.tap(startDateField);
     await tester.pumpAndSettle();
     expect(find.text('Select start date'), findsOneWidget);
-    final pickerTheme = tester
-        .widgetList<Theme>(find.byType(Theme))
-        .map((theme) => theme.data.datePickerTheme)
-        .firstWhere((theme) => theme.dayForegroundColor != null);
-    final selectedForeground = pickerTheme.dayForegroundColor!.resolve({
-      WidgetState.selected,
-    })!;
-    final selectedBackground = pickerTheme.dayBackgroundColor!.resolve({
-      WidgetState.selected,
-    })!;
-    expect(
-      (selectedForeground.computeLuminance() -
-              selectedBackground.computeLuminance())
-          .abs(),
-      greaterThan(0.5),
-    );
+    expect(find.byKey(const ValueKey('month_picker_year')), findsOneWidget);
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     expect(
@@ -250,8 +235,8 @@ void main() {
   });
 
   testWidgets('education date errors and gap warnings are non-blocking', (
-    tester,
-  ) async {
+      tester,
+      ) async {
     final editorRepository = _MemoryResumeEditorRepository();
     final education = await editorRepository.addEntry(
       Entry(
@@ -275,6 +260,12 @@ void main() {
 
     final endDateField = find.byKey(ValueKey('entry-${education.id}-endDate'));
     await tester.ensureVisible(endDateField);
+    expect(
+      tester.widget<TextField>(endDateField).decoration?.errorText,
+      'End date cannot be before the start date.',
+    );
+
+    // The picker starts at the start month, so OK repairs the range.
     await tester.tap(endDateField);
     await tester.pumpAndSettle();
     await tester.tap(find.text('OK'));
@@ -282,14 +273,14 @@ void main() {
 
     expect(
       tester.widget<TextField>(endDateField).decoration?.errorText,
-      'End date cannot be before the start date.',
+      isNull,
     );
     expect(tester.takeException(), isNull);
   });
 
   testWidgets(
     'phrase sheet filters by category and inserts into active entry',
-    (tester) async {
+        (tester) async {
       final editorRepository = _MemoryResumeEditorRepository();
       await _mountEditor(tester, editorRepository);
 
@@ -342,8 +333,8 @@ void main() {
   );
 
   testWidgets('a local phrase can replace an inline bracket placeholder', (
-    tester,
-  ) async {
+      tester,
+      ) async {
     final editorRepository = _MemoryResumeEditorRepository();
     final experience = await editorRepository.addEntry(
       Entry(
@@ -390,21 +381,21 @@ void main() {
   });
 
   testWidgets('Create tab and Home open the full user details editor', (
-    tester,
-  ) async {
+      tester,
+      ) async {
     final resumeRepository = _MemoryResumeRepository();
     final editorRepository = _MemoryResumeEditorRepository();
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           resumeRepositoryProvider.overrideWith(
-            (ref) async => resumeRepository,
+                (ref) async => resumeRepository,
           ),
           resumeEditorRepositoryProvider.overrideWith(
-            (ref) async => editorRepository,
+                (ref) async => editorRepository,
           ),
           bulletLibraryRepositoryProvider.overrideWith(
-            (ref) async => _MemoryBulletLibraryRepository(),
+                (ref) async => _MemoryBulletLibraryRepository(),
           ),
         ],
         child: MaterialApp(theme: AppTheme.dark, home: const MainShellScreen()),
@@ -443,7 +434,7 @@ void main() {
 
   test(
     'SQLite editor retains legacy content and adds the five default sections',
-    () async {
+        () async {
       final temporaryDirectory = await Directory.systemTemp.createTemp(
         'cv_thread_editor_test_',
       );
@@ -455,16 +446,16 @@ void main() {
       try {
         final resume = await SqliteResumeRepository(database)
             .createWithDefaultSections(
-              const Resume(
-                title: 'Legacy resume',
-                templateId: 'editorial',
-                accentColor: '#0E9488',
-                headingFont: 'Lora',
-                bodyFont: 'Inter',
-                updatedAt: '2026-12-23T12:00:00.000Z',
-                createdAt: '2026-12-23T12:00:00.000Z',
-              ),
-            );
+          const Resume(
+            title: 'Legacy resume',
+            templateId: 'editorial',
+            accentColor: '#0E9488',
+            headingFont: 'Lora',
+            bodyFont: 'Inter',
+            updatedAt: '2026-12-23T12:00:00.000Z',
+            createdAt: '2026-12-23T12:00:00.000Z',
+          ),
+        );
         final legacySummary = (await database.query(
           'sections',
           where: 'resume_id = ? AND type = ?',
@@ -514,17 +505,17 @@ void main() {
 }
 
 Future<void> _mountEditor(
-  WidgetTester tester,
-  _MemoryResumeEditorRepository editorRepository,
-) async {
+    WidgetTester tester,
+    _MemoryResumeEditorRepository editorRepository,
+    ) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         resumeEditorRepositoryProvider.overrideWith(
-          (ref) async => editorRepository,
+              (ref) async => editorRepository,
         ),
         bulletLibraryRepositoryProvider.overrideWith(
-          (ref) async => _MemoryBulletLibraryRepository(),
+              (ref) async => _MemoryBulletLibraryRepository(),
         ),
       ],
       child: MaterialApp(
@@ -660,9 +651,9 @@ class _MemoryResumeEditorRepository implements ResumeEditorRepository {
 
   @override
   Future<void> savePersonalDetails(
-    int resumeId,
-    PersonalDetails details,
-  ) async {
+      int resumeId,
+      PersonalDetails details,
+      ) async {
     final section = _sections.firstWhere((item) => item.type == 'personal');
     final existing = _entries[section.id];
     final entry = Entry(
@@ -714,7 +705,7 @@ class _MemoryResumeEditorRepository implements ResumeEditorRepository {
       _sections[_sections.indexOf(old)] = old.copyWith(sortOrder: index);
     }
     _sections.sort(
-      (first, second) => first.sortOrder.compareTo(second.sortOrder),
+          (first, second) => first.sortOrder.compareTo(second.sortOrder),
     );
   }
 }
@@ -772,10 +763,10 @@ class _MemoryResumeRepository implements ResumeRepository {
 
   @override
   Future<Resume> duplicate(
-    int id, {
-    required String title,
-    required String timestamp,
-  }) async {
+      int id, {
+        required String title,
+        required String timestamp,
+      }) async {
     final source = await getById(id);
     if (source == null) {
       throw StateError('Resume $id does not exist.');
@@ -815,8 +806,8 @@ class _MemoryBulletLibraryRepository implements BulletLibraryRepository {
 
   @override
   Future<List<BulletLibraryItem>> getByRoleCategory(
-    String roleCategory,
-  ) async =>
+      String roleCategory,
+      ) async =>
       _phrases.where((item) => item.roleCategory == roleCategory).toList();
 
   @override
@@ -834,8 +825,8 @@ class _MemoryBulletLibraryRepository implements BulletLibraryRepository {
           roleCategory == null || item.roleCategory == roleCategory;
       final queryMatches =
           term.isEmpty ||
-          item.content.toLowerCase().contains(term) ||
-          item.skillTag.toLowerCase().contains(term);
+              item.content.toLowerCase().contains(term) ||
+              item.skillTag.toLowerCase().contains(term);
       return categoryMatches && queryMatches;
     }).toList();
   }

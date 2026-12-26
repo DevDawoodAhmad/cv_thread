@@ -19,9 +19,17 @@ import 'package:flutter_test/flutter_test.dart';
 const _resumeId = 72;
 
 void main() {
+  // Widget tests have no PDF rasteriser.
+  setUp(() {
+    ResumeDocumentPreview.renderer = (data, textScale) async => [];
+  });
+  tearDown(() {
+    ResumeDocumentPreview.renderer = ResumeDocumentPreview.renderPdfPages;
+  });
+
   testWidgets('all template miniatures fit compact mobile card constraints', (
-    tester,
-  ) async {
+      tester,
+      ) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.dark,
@@ -48,8 +56,8 @@ void main() {
   });
 
   testWidgets('template picker fits its complete catalog on narrow screens', (
-    tester,
-  ) async {
+      tester,
+      ) async {
     tester.view.physicalSize = const Size(320, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -65,9 +73,13 @@ void main() {
     expect(find.byKey(const ValueKey('template-card-modern')), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    await tester.drag(
-      find.byKey(const ValueKey('template_grid')),
-      const Offset(0, -900),
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('template-card-photo_header')),
+      150,
+      scrollable: find.descendant(
+        of: find.byKey(const ValueKey('template_grid')),
+        matching: find.byType(Scrollable),
+      ),
     );
     await tester.pumpAndSettle();
     expect(
@@ -78,8 +90,8 @@ void main() {
   });
 
   testWidgets('sidebar preview wraps long education and contact values', (
-    tester,
-  ) async {
+      tester,
+      ) async {
     final personal = Section(
       id: 1,
       resumeId: _resumeId,
@@ -124,7 +136,7 @@ void main() {
                   id: 1,
                   entryId: 1,
                   content:
-                      'Email: extremelylongaddresswithoutbreakpoints0123456789@example-organization.org',
+                  'Email: extremelylongaddresswithoutbreakpoints0123456789@example-organization.org',
                   sortOrder: 0,
                 ),
               ],
@@ -140,7 +152,7 @@ void main() {
                 sectionId: 2,
                 title: 'Bachelor of Science in Applied Computer Science',
                 subtitle:
-                    'International Institute of Advanced Computational Studies',
+                'International Institute of Advanced Computational Studies',
                 isCurrent: false,
                 sortOrder: 0,
               ),
@@ -170,8 +182,8 @@ void main() {
   });
 
   testWidgets('choosing a template saves it and opens the live preview', (
-    tester,
-  ) async {
+      tester,
+      ) async {
     final repository = _MemoryResumeEditorRepository();
     await tester.pumpWidget(
       _testApp(repository, const TemplateSelectionScreen(resumeId: _resumeId)),
@@ -190,8 +202,8 @@ void main() {
   });
 
   testWidgets('accent and heading font changes persist and update preview', (
-    tester,
-  ) async {
+      tester,
+      ) async {
     final repository = _MemoryResumeEditorRepository();
     await tester.pumpWidget(
       _testApp(repository, const ResumePreviewScreen(resumeId: _resumeId)),

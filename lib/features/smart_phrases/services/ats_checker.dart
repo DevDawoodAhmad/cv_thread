@@ -1,4 +1,7 @@
 import '../../../domain/models/bullet.dart';
+import '../../../domain/models/personal_details.dart';
+import '../../../domain/models/resume_date_format.dart';
+import '../../export/services/bracket_placeholder_finder.dart';
 import '../../../domain/models/resume_editor_data.dart';
 
 class AtsCheck {
@@ -22,15 +25,16 @@ class AtsCheck {
 }
 
 class AtsReport {
-  AtsReport(List<AtsCheck> checks)
-    : checks = List.unmodifiable(checks),
-      score = checks.fold<int>(0, (total, check) => total + check.points),
-      maximumScore = checks.fold<int>(
-        0,
-        (total, check) => total + check.maximumPoints,
-      );
+  AtsReport(List<AtsCheck> checks, {this.warnings = const []})
+      : checks = List.unmodifiable(checks),
+        score = checks.fold<int>(0, (total, check) => total + check.points),
+        maximumScore = checks.fold<int>(
+          0,
+              (total, check) => total + check.maximumPoints,
+        );
 
   final List<AtsCheck> checks;
+  final List<String> warnings;
   final int score;
   final int maximumScore;
 
@@ -84,7 +88,7 @@ class AtsChecker {
         .where((bullet) => _containsMetric(bullet.content))
         .length;
 
-    return AtsReport([
+    final report = <AtsCheck>[
       _check(
         title: 'Full name',
         detail: 'A clear name is present in Personal details.',
@@ -98,7 +102,7 @@ class AtsChecker {
         passed: emailValid,
         points: 8,
         suggestion:
-            'Add a valid email address (for example, name@example.com).',
+        'Add a valid email address (for example, name@example.com).',
       ),
       _check(
         title: 'Phone number',
@@ -152,7 +156,7 @@ class AtsChecker {
         passed: longEnoughBullets >= 2,
         points: 10,
         suggestion:
-            'Expand short bullets with the action, context, and outcome.',
+        'Expand short bullets with the action, context, and outcome.',
         sectionType: 'experience',
       ),
       _check(
@@ -161,7 +165,7 @@ class AtsChecker {
         passed: strongVerbBullets >= 2,
         points: 15,
         suggestion:
-            'Start bullets with verbs such as Built, Led, Improved, or Delivered.',
+        'Start at least two bullets with verbs such as Built, Led, Improved, or Integrated.',
         sectionType: 'experience',
       ),
       _check(
@@ -170,10 +174,51 @@ class AtsChecker {
         passed: quantifiedBullets >= 1,
         points: 15,
         suggestion:
-            'Add a real number, percentage, time, or scale to show your impact.',
+        'Add a real number, percentage, time, or scale to show your impact.',
         sectionType: 'experience',
       ),
-    ]);
+    ];
+    return AtsReport(report, warnings: _warnings(data, personalBullets, bullets));
+  }
+
+  List<String> _warnings(
+      ResumeEditorData data,
+      List<Bullet> personalBullets,
+      List<Bullet> bullets,
+      ) {
+    final warnings = <String>[];
+    final placeholders = const BracketPlaceholderFinder().find(data).length;
+    if (placeholders > 0) {
+      warnings.add('Unfilled [bracket] placeholders: $placeholders.');
+    }
+    final short = bullets
+        .where((bullet) => bullet.content.trim().length < 12)
+        .length;
+    if (short > 0) {
+      warnings.add('Very short or unclear bullets: $short.');
+    }
+    if (_labelValue(personalBullets, 'Summary:').isEmpty) {
+      warnings.add('Your summary is empty.');
+    }
+    for (final label in professionalLinkLabels) {
+      final value = _labelValue(personalBullets, '$label:');
+      if (value.isNotEmpty && (value.contains(' ') || !value.contains('.'))) {
+        warnings.add('The $label link does not look like a web address.');
+      }
+    }
+    for (final section in data.forOutput.sections) {
+      for (final item in section.entries) {
+        final start = ResumeDateFormat.parse(item.entry.startDate);
+        final end = ResumeDateFormat.parse(item.entry.endDate);
+        if (!item.entry.isCurrent &&
+            start != null &&
+            end != null &&
+            end.isBefore(start)) {
+          warnings.add('"${item.entry.title}" ends before it starts.');
+        }
+      }
+    }
+    return warnings;
   }
 
   AtsCheck _check({
@@ -199,14 +244,14 @@ class AtsChecker {
     final section = _section(sections, type);
     return section?.entries.any(
           (entry) => entry.entry.title.trim().isNotEmpty,
-        ) ??
+    ) ??
         false;
   }
 
   ResumeEditorSection? _section(
-    List<ResumeEditorSection> sections,
-    String type,
-  ) {
+      List<ResumeEditorSection> sections,
+      String type,
+      ) {
     for (final section in sections) {
       if (section.section.type.toLowerCase() == type) {
         return section;
@@ -226,7 +271,7 @@ class AtsChecker {
 
   bool _startsWithStrongVerb(String content) {
     return RegExp(
-      r'^\s*(built|led|improved|designed|developed|implemented|delivered|optimized|automated|analyzed|launched|increased|reduced|managed|created|coordinated|engineered|streamlined|deployed|strengthened|accelerated|achieved|resolved|maintained|established|generated|mentored|introduced|migrated|tested|secured)\b',
+      r'^\s*(built|led|improved|designed|developed|implemented|delivered|optimized|automated|analyzed|launched|increased|reduced|managed|created|coordinated|engineered|streamlined|deployed|strengthened|accelerated|achieved|resolved|maintained|established|generated|mentored|introduced|migrated|tested|secured|integrated|collaborated|configured|conducted|drove|executed|spearheaded|organized|planned|prepared|produced|researched|supported|trained|wrote|authored|refactored|debugged|monitored|negotiated|supervised|taught|upgraded|validated|presented|translated)\b',
       caseSensitive: false,
     ).hasMatch(content);
   }
