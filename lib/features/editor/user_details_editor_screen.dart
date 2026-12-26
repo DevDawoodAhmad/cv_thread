@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -6,6 +8,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/models/bullet.dart';
 import '../../domain/models/entry.dart';
+import '../../domain/models/link_brand.dart';
 import '../../domain/models/personal_details.dart';
 import '../../domain/models/resume_editor_data.dart';
 import '../../domain/models/resume_date_format.dart';
@@ -15,6 +18,7 @@ import 'data/role_recommendations.dart';
 import 'data/rewrite_presets.dart';
 import 'services/local_photo_store.dart';
 import 'widgets/month_year_picker.dart';
+import 'widgets/photo_crop_screen.dart';
 import '../templates/template_catalog.dart';
 import '../smart_phrases/smart_phrase_bank_sheet.dart';
 import '../export/services/bracket_placeholder_finder.dart';
@@ -289,9 +293,20 @@ class _UserDetailsEditorScreenState
                 'personal_link_${label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_')}',
                 keyboardType: TextInputType.url,
                 errorText: _urlError(_linkControllers[label]!.text),
+                icon: LinkBrand.of(label, _linkControllers[label]!.text).icon,
                 onChanged: (_) => setState(() {}),
               ),
         ],
+        if (_visibleLinkLabels.length < professionalLinkLabels.length)
+          TextButton.icon(
+            key: const ValueKey('add_professional_links'),
+            onPressed: () => setState(() {
+              _linksExpanded = true;
+              _visibleLinkLabels.addAll(professionalLinkLabels);
+            }),
+            icon: const Icon(Icons.add_link),
+            label: const Text('Add LinkedIn, GitHub or portfolio links'),
+          ),
         if (!_recommendationsDismissed &&
             (_headlineController.text.trim().isNotEmpty ||
                 (data.sectionOf('skills')?.entries.isNotEmpty ?? false)))
@@ -320,6 +335,13 @@ class _UserDetailsEditorScreenState
                 ),
               ),
             ),
+            if (_photoPath != null)
+              IconButton(
+                key: const ValueKey('crop_profile_photo'),
+                tooltip: 'Crop photo',
+                onPressed: _isChoosingPhoto ? null : _recropPhoto,
+                icon: const Icon(Icons.crop),
+              ),
             if (_photoPath != null)
               IconButton(
                 key: const ValueKey('remove_profile_photo'),
@@ -363,8 +385,9 @@ class _UserDetailsEditorScreenState
       if (selected == null || !mounted) {
         return;
       }
-      final path = await LocalPhotoStore.save(selected);
-      if (mounted) {
+      final bytes = await selected.readAsBytes();
+      final path = await _cropAndSave(bytes);
+      if (path != null && mounted) {
         final templateId = ref
             .read(resumeEditorProvider(widget.resumeId))
             .asData
@@ -379,6 +402,37 @@ class _UserDetailsEditorScreenState
       }
     } catch (error) {
       _showError('Could not save profile photo: $error');
+    } finally {
+      if (mounted) {
+        setState(() => _isChoosingPhoto = false);
+      }
+    }
+  }
+
+  /// Null when the user cancels.
+  Future<String?> _cropAndSave(Uint8List bytes) async {
+    if (!mounted) {
+      return null;
+    }
+    final cropped = await Navigator.of(context).push<Uint8List>(
+      MaterialPageRoute(builder: (context) => PhotoCropScreen(bytes: bytes)),
+    );
+    return cropped == null ? null : LocalPhotoStore.saveBytes(cropped, 'png');
+  }
+
+  Future<void> _recropPhoto() async {
+    setState(() => _isChoosingPhoto = true);
+    try {
+      final bytes = await LocalPhotoStore.read(_photoPath!);
+      if (bytes == null) {
+        throw StateError('The saved photo is missing.');
+      }
+      final path = await _cropAndSave(bytes);
+      if (path != null && mounted) {
+        setState(() => _photoPath = path);
+      }
+    } catch (error) {
+      _showError('Could not crop photo: $error');
     } finally {
       if (mounted) {
         setState(() => _isChoosingPhoto = false);
@@ -618,88 +672,9 @@ class _UserDetailsEditorScreenState
             icon: const Icon(Icons.add_link, size: 18),
             label: const Text('Add these optional link fields'),
           ),
-          const SizedBox(height: 4),
-          Text(
-            'Smart Phrase priorities: '
-                '${recommendation.phrasePriorities.join(' · ')}',
-            softWrap: true,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: AppColors.secondaryText, height: 1.4),
-          ),
-          TextButton.icon(
-            key: const ValueKey('apply_recommended_phrase'),
-            onPressed: () => _applyRecommendedPhrase(data, recommendation),
-            icon: const Icon(Icons.add_comment_outlined, size: 18),
-            label: const Text(
-              'Insert a local starter phrase',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          Text(
-            'Section nudge: ${recommendation.sectionNudges.first}',
-            softWrap: true,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: AppColors.secondaryText, height: 1.4),
-          ),
-          TextButton.icon(
-            key: const ValueKey('open_recommended_section'),
-            onPressed: () => _jumpToStep(recommendation.nudgeStep),
-            icon: const Icon(Icons.arrow_forward, size: 18),
-            label: Text(
-              'Open ${_baseStepNames[recommendation.nudgeStep]}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
         ],
       ),
     );
-  }
-
-  Future<void> _applyRecommendedPhrase(
-      ResumeEditorData data,
-      RoleRecommendation recommendation,
-      ) async {
-    try {
-      final library = await ref.read(bulletLibraryRepositoryProvider.future);
-      final prioritized = await library.search(
-        roleCategory: recommendation.phraseLibraryCategory,
-        query: recommendation.phrasePriorities.first,
-      );
-      final options = prioritized.isEmpty
-          ? await library.getByRoleCategory(
-        recommendation.phraseLibraryCategory,
-      )
-          : prioritized;
-      if (options.isEmpty) {
-        throw StateError(
-          'No local phrases are available for ${recommendation.category}.',
-        );
-      }
-      final experience = data.sectionOf('experience');
-      final sectionId = experience?.section.id;
-      if (sectionId == null) {
-        throw StateError('The Experience section could not be found.');
-      }
-      final target = experience!.entries.isEmpty
-          ? await ref
-          .read(resumeEditorProvider(widget.resumeId).notifier)
-          .addEntry(sectionId: sectionId, title: '')
-          : experience.entries.first.entry;
-      final entryId = target.id;
-      if (entryId == null) {
-        throw StateError('The selected Experience entry has no id.');
-      }
-      await ref
-          .read(resumeEditorProvider(widget.resumeId).notifier)
-          .addBullet(entryId, options.first.content);
-      await _jumpToStep(2);
-    } catch (error) {
-      _showError('Could not insert a recommended phrase: $error');
-    }
   }
 
   Widget _inputField(
@@ -710,6 +685,7 @@ class _UserDetailsEditorScreenState
         int maxLines = 1,
         ValueChanged<String>? onChanged,
         String? errorText,
+        IconData? icon,
       }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
@@ -724,7 +700,16 @@ class _UserDetailsEditorScreenState
             : TextCapitalization.words,
         maxLines: maxLines,
         onChanged: onChanged,
-        decoration: InputDecoration(labelText: label, errorText: errorText),
+        decoration: InputDecoration(
+          labelText: label,
+          errorText: errorText,
+          prefixIcon: icon == null
+              ? null
+              : Padding(
+            padding: const EdgeInsets.all(14),
+            child: Icon(icon, size: 18),
+          ),
+        ),
       ),
     );
   }

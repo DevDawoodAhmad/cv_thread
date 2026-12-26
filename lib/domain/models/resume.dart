@@ -1,4 +1,5 @@
 import 'model_map_values.dart';
+import 'resume_layout.dart';
 
 class Resume {
   const Resume({
@@ -10,6 +11,7 @@ class Resume {
     required this.bodyFont,
     required this.updatedAt,
     required this.createdAt,
+    this.layout = const ResumeLayout(),
   });
 
   final int? id;
@@ -20,6 +22,7 @@ class Resume {
   final String bodyFont;
   final String updatedAt;
   final String createdAt;
+  final ResumeLayout layout;
 
   factory Resume.fromMap(Map<String, Object?> map) {
     return Resume(
@@ -31,6 +34,7 @@ class Resume {
       bodyFont: requiredString(map, 'body_font'),
       updatedAt: requiredString(map, 'updated_at'),
       createdAt: requiredString(map, 'created_at'),
+      layout: ResumeLayout.decode(map['layout_settings'] as String?),
     );
   }
 
@@ -43,6 +47,7 @@ class Resume {
     'body_font': bodyFont,
     'updated_at': updatedAt,
     'created_at': createdAt,
+    'layout_settings': layout.encode(),
   };
 
   Resume copyWith({
@@ -54,6 +59,7 @@ class Resume {
     String? bodyFont,
     String? updatedAt,
     String? createdAt,
+    ResumeLayout? layout,
   }) {
     return Resume(
       id: id ?? this.id,
@@ -64,6 +70,7 @@ class Resume {
       bodyFont: bodyFont ?? this.bodyFont,
       updatedAt: updatedAt ?? this.updatedAt,
       createdAt: createdAt ?? this.createdAt,
+      layout: layout ?? this.layout,
     );
   }
 }

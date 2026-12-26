@@ -8,7 +8,9 @@ import 'package:pdf/widgets.dart' as pw;
 import '../../../core/app_config.dart';
 import '../../../domain/models/bullet.dart';
 import '../../../domain/models/entry.dart';
+import '../../../domain/models/link_brand.dart';
 import '../../../domain/models/personal_details.dart';
+import '../../../domain/models/resume.dart';
 import '../../../domain/models/resume_date_format.dart';
 import '../../../domain/models/resume_editor_data.dart';
 import '../../../features/editor/services/local_photo_store.dart';
@@ -24,9 +26,16 @@ class ResumePdfGenerator {
   static const double _sidebarColumnWidth = 172;
   static const double _sidebarOuterWidth = 200;
 
-  // Both are set immediately before the synchronous page layout.
+  // These are set immediately before the synchronous page layout.
   static double _scale = 1;
+  static double _lineGap = 0;
+  static double _sectionSpacing = 1;
   static bool _unicodeFonts = false;
+  static Map<String, pw.Font> _iconFonts = const {};
+
+  /// Font files are read once. Rereading them on every template or style
+  /// change made the preview slower.
+  static final Map<String, Future<ByteData>> _fontData = {};
 
   static String sanitizeFilename(String title) {
     var withoutExtension = title.trim();
@@ -79,6 +88,17 @@ class ResumePdfGenerator {
       author: AppConfig.appName,
     );
 
+    final layout = output.resume.layout;
+    final iconFonts = <String, pw.Font>{};
+    if (useBundledFonts && layout.linksAsNames) {
+      for (final (family, file) in const [
+        ('FaBrands', 'fa-brands-400'),
+        ('FaSolid', 'fa-solid-900'),
+      ]) {
+        iconFonts[family] = pw.Font.ttf(await _asset('assets/fonts/$file.ttf'));
+      }
+    }
+
     final style = cvTemplateLayoutId(output.resume.templateId).toLowerCase();
     final isSidebarLayout = style == 'executive' || style == 'split_sidebar';
     final isSplitSidebar = style == 'split_sidebar';
@@ -100,9 +120,20 @@ class ResumePdfGenerator {
 
     final pageTheme = pw.PageTheme(
       pageFormat: PdfPageFormat.a4,
+      // The sidebar's left edge stays put so it lines up with its background.
       margin: isSidebarLayout
-          ? const pw.EdgeInsets.fromLTRB(18, 30, 32, 34)
-          : const pw.EdgeInsets.fromLTRB(40, 34, 40, 38),
+          ? pw.EdgeInsets.fromLTRB(
+        18,
+        30 * layout.pageMargin,
+        32 * layout.pageMargin,
+        34 * layout.pageMargin,
+      )
+          : pw.EdgeInsets.fromLTRB(
+        40 * layout.pageMargin,
+        34 * layout.pageMargin,
+        40 * layout.pageMargin,
+        38 * layout.pageMargin,
+      ),
       theme: pw.ThemeData.withFont(base: bodyFont, bold: bodyBold),
       buildBackground: isSidebarLayout
           ? (_) => pw.FullPage(
@@ -119,7 +150,10 @@ class ResumePdfGenerator {
           : null,
     );
 
-    _scale = textScale;
+    _scale = textScale * layout.textScale;
+    _lineGap = layout.lineGap;
+    _sectionSpacing = layout.sectionSpacing;
+    _iconFonts = iconFonts;
     _unicodeFonts = bodyFont is pw.TtfFont &&
         bodyBold is pw.TtfFont &&
         headingFont is pw.TtfFont;
@@ -190,7 +224,11 @@ class ResumePdfGenerator {
     final summary = personalEntry == null
         ? null
         : _personalValue(personalEntry.bullets, 'Summary:');
-    final contacts = _collectContacts(personalEntry, breakEmail: true);
+    final contacts = _collectContacts(
+      personalEntry,
+      document.resume,
+      breakEmail: true,
+    );
     final skillsSection = document.sectionOf('skills');
     final skills = skillsSection == null || !skillsSection.section.isVisible
         ? const <String>[]
@@ -204,8 +242,8 @@ class ResumePdfGenerator {
         pw.ClipOval(
           child: pw.Image(
             pw.MemoryImage(profilePhoto),
-            width: 56,
-            height: 56,
+            width: 56 * document.resume.layout.photoScale,
+            height: 56 * document.resume.layout.photoScale,
             fit: pw.BoxFit.cover,
           ),
         ),
@@ -235,31 +273,31 @@ class ResumePdfGenerator {
         for (final contact in contacts)
           pw.Padding(
             padding: const pw.EdgeInsets.only(bottom: 3.5),
-            child: pw.Text(
-              _safePdfText(contact),
-              style: pw.TextStyle(
+            child: _contactLine(
+              [contact],
+              pw.TextStyle(
                 font: bodyFont,
                 fontSize: 7.5 * _scale,
                 color: sidebarMuted,
-                lineSpacing: 1.4,
+                lineSpacing: 1.4 + _lineGap,
               ),
             ),
           ),
       ],
       if (summary != null && summary.isNotEmpty) ...[
-        pw.SizedBox(height: 12),
+        pw.SizedBox(height: 12 * _sectionSpacing),
         pw.Text(
           _safePdfText(summary),
           style: pw.TextStyle(
             font: bodyFont,
             fontSize: 8 * _scale,
             color: sidebarMuted,
-            lineSpacing: 1.8,
+            lineSpacing: 1.8 + _lineGap,
           ),
         ),
       ],
       if (skills.isNotEmpty) ...[
-        pw.SizedBox(height: 14),
+        pw.SizedBox(height: 14 * _sectionSpacing),
         pw.Text(
           _safePdfText(skillsSection!.section.title.toUpperCase()),
           style: pw.TextStyle(
@@ -283,6 +321,7 @@ class ResumePdfGenerator {
                 font: bodyFont,
                 fontSize: 8 * _scale,
                 color: sidebarMuted,
+                lineSpacing: _lineGap,
               ),
             ),
           ),
@@ -438,7 +477,11 @@ class ResumePdfGenerator {
                   index + column < skills.length
                       ? '-  ${_safePdfText(skills[index + column])}'
                       : '',
-                  style: pw.TextStyle(font: bodyFont, fontSize: 8.5),
+                  style: pw.TextStyle(
+                    font: bodyFont,
+                    fontSize: 8.5 * _scale,
+                    lineSpacing: _lineGap,
+                  ),
                 ),
               ),
           ],
@@ -462,7 +505,7 @@ class ResumePdfGenerator {
       }) {
     final name = personalEntry?.entry.title.trim() ?? '';
     final headline = personalEntry?.entry.subtitle?.trim() ?? '';
-    final contactDetails = _collectContacts(personalEntry);
+    final contactDetails = _collectContacts(personalEntry, document.resume);
     final summary = personalEntry == null
         ? null
         : _personalValue(personalEntry.bullets, 'Summary:');
@@ -499,8 +542,8 @@ class ResumePdfGenerator {
                     child: pw.ClipOval(
                       child: pw.Image(
                         pw.MemoryImage(profilePhoto),
-                        width: 58,
-                        height: 58,
+                        width: 58 * document.resume.layout.photoScale,
+                        height: 58 * document.resume.layout.photoScale,
                         fit: pw.BoxFit.cover,
                       ),
                     ),
@@ -530,28 +573,29 @@ class ResumePdfGenerator {
                 ],
                 if (contactDetails.isNotEmpty) ...[
                   pw.SizedBox(height: 6),
-                  pw.Text(
-                    _safePdfText(contactDetails.join('  ·  ')),
-                    textAlign: pw.TextAlign.center,
-                    style: pw.TextStyle(
+                  _contactLine(
+                    contactDetails,
+                    pw.TextStyle(
                       font: bodyFont,
                       fontSize: 8.5 * _scale,
                       color: PdfColor.fromInt(0xFF414B49),
+                      lineSpacing: _lineGap,
                     ),
+                    textAlign: pw.TextAlign.center,
                   ),
                 ],
               ],
             ),
           ),
           if (summary != null && summary.isNotEmpty) ...[
-            pw.SizedBox(height: 10),
+            pw.SizedBox(height: 10 * _sectionSpacing),
             pw.Text(
               _safePdfText(summary),
               style: pw.TextStyle(
                 font: bodyFont,
                 fontSize: 9 * _scale,
                 color: PdfColor.fromInt(0xFF36403E),
-                lineSpacing: 2,
+                lineSpacing: 2 + _lineGap,
               ),
             ),
           ],
@@ -595,14 +639,15 @@ class ResumePdfGenerator {
         ],
         if (contactDetails.isNotEmpty) ...[
           pw.SizedBox(height: 6),
-          pw.Text(
-            _safePdfText(contactDetails.join('  ·  ')),
-            textAlign: isClassic ? pw.TextAlign.center : pw.TextAlign.left,
-            style: pw.TextStyle(
+          _contactLine(
+            contactDetails,
+            pw.TextStyle(
               font: bodyFont,
               fontSize: 8.5 * _scale,
               color: bannerMuted,
+              lineSpacing: _lineGap,
             ),
+            textAlign: isClassic ? pw.TextAlign.center : pw.TextAlign.left,
           ),
         ],
       ],
@@ -613,8 +658,8 @@ class ResumePdfGenerator {
         : pw.ClipOval(
       child: pw.Image(
         pw.MemoryImage(profilePhoto),
-        width: 48,
-        height: 48,
+        width: 48 * document.resume.layout.photoScale,
+        height: 48 * document.resume.layout.photoScale,
         fit: pw.BoxFit.cover,
       ),
     );
@@ -637,14 +682,14 @@ class ResumePdfGenerator {
 
     final summaryWidget = summary != null && summary.isNotEmpty
         ? pw.Padding(
-      padding: const pw.EdgeInsets.only(top: 10),
+      padding: pw.EdgeInsets.only(top: 10 * _sectionSpacing),
       child: pw.Text(
         _safePdfText(summary),
         style: pw.TextStyle(
           font: bodyFont,
           fontSize: 9 * _scale,
           color: PdfColor.fromInt(0xFF36403E),
-          lineSpacing: 2,
+          lineSpacing: 2 + _lineGap,
         ),
       ),
     )
@@ -731,7 +776,11 @@ class ResumePdfGenerator {
           padding: const pw.EdgeInsets.only(bottom: 4),
           child: pw.Text(
             _safePdfText(bullet.content),
-            style: pw.TextStyle(font: bodyFont, fontSize: 9),
+            style: pw.TextStyle(
+              font: bodyFont,
+              fontSize: 9 * _scale,
+              lineSpacing: _lineGap,
+            ),
           ),
         ),
     ];
@@ -745,7 +794,7 @@ class ResumePdfGenerator {
         required bool classic,
       }) {
     return pw.Padding(
-      padding: const pw.EdgeInsets.only(top: 12, bottom: 6),
+      padding: pw.EdgeInsets.only(top: 12 * _sectionSpacing, bottom: 6),
       child: pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
@@ -801,7 +850,7 @@ class ResumePdfGenerator {
               pw.Expanded(
                 child: pw.Text(
                   _safePdfText(entry.title),
-                  style: pw.TextStyle(font: bodyBold, fontSize: 9.5),
+                  style: pw.TextStyle(font: bodyBold, fontSize: 9.5 * _scale),
                 ),
               ),
               if (dates.isNotEmpty)
@@ -840,7 +889,7 @@ class ResumePdfGenerator {
               style: pw.TextStyle(
                 font: bodyFont,
                 fontSize: 8.5 * _scale,
-                lineSpacing: minimal ? 2 : 1.2,
+                lineSpacing: (minimal ? 2 : 1.2) + _lineGap,
                 color: PdfColors.grey800,
               ),
             ),
@@ -873,35 +922,96 @@ class ResumePdfGenerator {
     ];
   }
 
-  List<String> _collectContacts(
-      ResumeEditorEntry? personalEntry, {
+  List<_Contact> _collectContacts(
+      ResumeEditorEntry? personalEntry,
+      Resume resume, {
         bool breakEmail = false,
       }) {
     if (personalEntry == null) {
       return const [];
     }
+    final layout = resume.layout;
     final location = personalEntry.entry.location?.trim() ?? '';
-    final rawEmail = _personalValue(personalEntry.bullets, 'Email:') ?? '';
-    final email = breakEmail && rawEmail.length > 22
-        ? rawEmail.replaceFirst('@', '\n@')
-        : rawEmail;
-    return <String>[
-      if (location.isNotEmpty) location,
-      if (email.isNotEmpty) email,
-      ..._personalValues(personalEntry.bullets, [
-        'Phone:',
-        for (final label in professionalLinkLabels) '$label:',
-      ]),
-    ].where((value) => value.isNotEmpty).toList(growable: false);
+    final email = _personalValue(personalEntry.bullets, 'Email:') ?? '';
+    final contacts = <_Contact>[
+      if (location.isNotEmpty) _Contact(location),
+      if (email.isNotEmpty)
+        _Contact(
+          breakEmail && email.length > 22
+              ? email.replaceFirst('@', '\n@')
+              : email,
+          url: email.contains('@') ? 'mailto:$email' : null,
+        ),
+    ];
+    for (final bullet in personalEntry.bullets) {
+      for (final label in ['Phone', ...professionalLinkLabels]) {
+        final prefix = '${label.toLowerCase()}:';
+        if (!bullet.content.toLowerCase().startsWith(prefix)) {
+          continue;
+        }
+        final value = bullet.content.substring(prefix.length).trim();
+        if (value.isEmpty) {
+          continue;
+        }
+        final address = label == 'Phone' ? null : LinkBrand.webAddress(value);
+        if (address == null) {
+          contacts.add(_Contact(value));
+          continue;
+        }
+        final brand = LinkBrand.of(label, value);
+        final custom = layout.linkNames[label]?.trim() ?? '';
+        contacts.add(
+          _Contact(
+            !layout.linksAsNames
+                ? value
+                : custom.isNotEmpty
+                ? custom
+                : brand.name,
+            url: address.toString(),
+            brand: layout.linksAsNames ? brand : null,
+          ),
+        );
+      }
+    }
+    return contacts;
   }
 
-  List<String> _personalValues(List<Bullet> bullets, List<String> labels) {
-    return [
-      for (final bullet in bullets)
-        for (final label in labels)
-          if (bullet.content.toLowerCase().startsWith(label.toLowerCase()))
-            bullet.content.substring(label.length).trim(),
-    ].where((value) => value.isNotEmpty).toList(growable: false);
+  /// One line of contact details. Web and email addresses are clickable in
+  /// the PDF.
+  pw.Widget _contactLine(
+      List<_Contact> contacts,
+      pw.TextStyle style, {
+        pw.TextAlign textAlign = pw.TextAlign.left,
+      }) {
+    final spans = <pw.InlineSpan>[];
+    for (final contact in contacts) {
+      if (spans.isNotEmpty) {
+        spans.add(pw.TextSpan(text: _safePdfText('  ·  ')));
+      }
+      final link = contact.url == null
+          ? null
+          : pw.AnnotationUrl(contact.url!);
+      final brand = contact.brand;
+      final iconFont = brand == null ? null : _iconFonts[brand.icon.fontFamily];
+      if (brand != null && iconFont != null) {
+        spans.add(
+          pw.TextSpan(
+            // Not passed through _safePdfText: icons are private-use glyphs.
+            text: String.fromCharCode(brand.icon.codePoint),
+            style: pw.TextStyle(font: iconFont),
+            annotation: link,
+          ),
+        );
+        spans.add(const pw.TextSpan(text: ' '));
+      }
+      spans.add(
+        pw.TextSpan(text: _safePdfText(contact.text), annotation: link),
+      );
+    }
+    return pw.RichText(
+      textAlign: textAlign,
+      text: pw.TextSpan(style: style, children: spans),
+    );
   }
 
   String? _personalValue(List<Bullet> bullets, String label) {
@@ -948,10 +1058,18 @@ class ResumePdfGenerator {
       return null;
     }
     try {
-      final data = await rootBundle.load(asset);
-      return pw.Font.ttf(data);
+      return pw.Font.ttf(await _asset(asset));
     } catch (_) {
       return null;
+    }
+  }
+
+  Future<ByteData> _asset(String path) async {
+    try {
+      return await (_fontData[path] ??= rootBundle.load(path));
+    } catch (_) {
+      _fontData.remove(path);
+      rethrow;
     }
   }
 
@@ -1047,4 +1165,12 @@ class ResumePdfGenerator {
       color.blue * opacity + (1 - opacity),
     );
   }
+}
+
+class _Contact {
+  const _Contact(this.text, {this.url, this.brand});
+
+  final String text;
+  final String? url;
+  final LinkBrand? brand;
 }

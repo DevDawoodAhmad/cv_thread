@@ -29,9 +29,9 @@ class _TemplateSelectionScreenState
     final savedTemplateId = editor.asData?.value.resume.templateId;
     final selectedTemplateId =
         _selectedTemplateId ??
-        (cvTemplateOptions.any((template) => template.id == savedTemplateId)
-            ? savedTemplateId!
-            : 'modern');
+            (cvTemplateOptions.any((template) => template.id == savedTemplateId)
+                ? savedTemplateId!
+                : 'modern');
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -53,9 +53,9 @@ class _TemplateSelectionScreenState
           final templates = cvTemplateOptions
               .where(
                 (template) =>
-                    _activeFilter == 'All' ||
-                    template.category == _activeFilter,
-              )
+            _activeFilter == 'All' ||
+                template.category == _activeFilter,
+          )
               .toList(growable: false);
 
           return Column(
@@ -144,30 +144,30 @@ class _TemplateSelectionScreenState
       bottomNavigationBar: editor.asData == null
           ? null
           : SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    key: const ValueKey('use_template_button'),
-                    onPressed: _isSaving
-                        ? null
-                        : () => _useTemplate(selectedTemplateId),
-                    child: _isSaving
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: AppColors.background,
-                            ),
-                          )
-                        : const Text('Use this template'),
-                  ),
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+          child: SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              key: const ValueKey('use_template_button'),
+              onPressed: _isSaving
+                  ? null
+                  : () => _useTemplate(selectedTemplateId),
+              child: _isSaving
+                  ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppColors.background,
                 ),
-              ),
+              )
+                  : const Text('Use this template'),
             ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -178,11 +178,14 @@ class _TemplateSelectionScreenState
           .read(resumeEditorProvider(widget.resumeId).notifier)
           .updateResumeStyle(templateId: templateId);
       if (mounted) {
-        await Navigator.of(context).push<void>(
+        // Data entry is finished: drop those screens so Back from the
+        // preview goes to Home.
+        await Navigator.of(context).pushAndRemoveUntil<void>(
           MaterialPageRoute(
             builder: (context) =>
                 ResumePreviewScreen(resumeId: widget.resumeId),
           ),
+              (route) => route.isFirst,
         );
       }
     } catch (error) {

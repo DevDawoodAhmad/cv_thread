@@ -15,8 +15,8 @@ import '../daos/section_dao.dart';
 class SqliteResumeRepository
     implements ResumeRepository, ResumeImportRepository {
   SqliteResumeRepository(Database database)
-    : _database = database,
-      _resumeDao = ResumeDao(database);
+      : _database = database,
+        _resumeDao = ResumeDao(database);
 
   final Database _database;
   final ResumeDao _resumeDao;
@@ -83,9 +83,9 @@ class SqliteResumeRepository
           return order != 0 ? order : first.key.compareTo(second.key);
         });
       for (
-        var sectionIndex = 0;
-        sectionIndex < orderedSections.length;
-        sectionIndex++
+      var sectionIndex = 0;
+      sectionIndex < orderedSections.length;
+      sectionIndex++
       ) {
         final importedSection = orderedSections[sectionIndex].value;
         final sectionId = await sectionDao.insert(
@@ -105,9 +105,9 @@ class SqliteResumeRepository
             return order != 0 ? order : first.key.compareTo(second.key);
           });
         for (
-          var entryIndex = 0;
-          entryIndex < orderedEntries.length;
-          entryIndex++
+        var entryIndex = 0;
+        entryIndex < orderedEntries.length;
+        entryIndex++
         ) {
           final importedEntry = orderedEntries[entryIndex].value;
           final entryId = await entryDao.insert(
@@ -125,9 +125,9 @@ class SqliteResumeRepository
               return order != 0 ? order : first.key.compareTo(second.key);
             });
           for (
-            var bulletIndex = 0;
-            bulletIndex < orderedBullets.length;
-            bulletIndex++
+          var bulletIndex = 0;
+          bulletIndex < orderedBullets.length;
+          bulletIndex++
           ) {
             await bulletDao.insert(
               orderedBullets[bulletIndex].value.copyWith(
@@ -161,10 +161,10 @@ class SqliteResumeRepository
 
   @override
   Future<Resume> duplicate(
-    int id, {
-    required String title,
-    required String timestamp,
-  }) {
+      int id, {
+        required String title,
+        required String timestamp,
+      }) {
     return _database.transaction((transaction) async {
       final resumeDao = ResumeDao(transaction);
       final sectionDao = SectionDao(transaction);
@@ -182,6 +182,7 @@ class SqliteResumeRepository
           accentColor: source.accentColor,
           headingFont: source.headingFont,
           bodyFont: source.bodyFont,
+          layout: source.layout,
           updatedAt: timestamp,
           createdAt: timestamp,
         ),
