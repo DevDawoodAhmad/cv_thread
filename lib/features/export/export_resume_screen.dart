@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -14,6 +13,7 @@ import '../editor/presentation/editor_providers.dart';
 import '../editor/user_details_editor_screen.dart';
 import '../notifications/notification_preferences.dart';
 import '../smart_phrases/ats_checker_screen.dart';
+import 'services/device_file_saver.dart';
 import 'services/pdf_rasterizer.dart';
 import 'services/resume_docx_generator.dart';
 import 'services/resume_pdf_generator.dart';
@@ -33,6 +33,7 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
     with WidgetsBindingObserver {
   String? _filename;
   bool _isExporting = false;
+  bool _saveCancelled = false;
   bool _wasBackgrounded = false;
   final _generator = const ResumePdfGenerator();
   final _docxGenerator = const ResumeDocxGenerator();
@@ -437,21 +438,10 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
         await rasterizePdf(await _generator.buildPdf(data), dpi: 200),
       )
           : await _docxGenerator.buildDocx(data);
-      final docxName = '$filename.docx';
-      await SharePlus.instance.share(
-        ShareParams(
-          title: docxName,
-          files: [
-            XFile.fromData(
-              bytes,
-              mimeType:
-              'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-              name: docxName,
-            ),
-          ],
-          fileNameOverrides: [docxName],
-          downloadFallbackEnabled: true,
-        ),
+      await _deliver(
+        bytes,
+        '$filename.docx',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       );
     }, format: 'Word');
   }
@@ -460,21 +450,35 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
     await _runExport(() async {
       final json = await const ResumeJsonCodec().encode(data);
       final jsonName = '${ResumePdfGenerator.sanitizeFilename(filename)}.json';
-      await SharePlus.instance.share(
-        ShareParams(
-          title: jsonName,
-          files: [
-            XFile.fromData(
-              utf8.encode(json),
-              mimeType: 'application/json',
-              name: jsonName,
-            ),
-          ],
-          fileNameOverrides: [jsonName],
-          downloadFallbackEnabled: true,
+      await _deliver(utf8.encode(json), jsonName, 'application/json');
+    }, format: 'JSON');
+  }
+
+  /// Opens the "save to" screen, then offers sharing from the confirmation.
+  Future<void> _deliver(
+      Uint8List bytes,
+      String fileName,
+      String mimeType,
+      ) async {
+    if (!DeviceFileSaver.canSave) {
+      await DeviceFileSaver.share(bytes, fileName, mimeType);
+      return;
+    }
+    if (!await DeviceFileSaver.save(bytes, fileName)) {
+      _saveCancelled = true;
+      return;
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Saved $fileName'),
+          action: SnackBarAction(
+            label: 'Share',
+            onPressed: () => DeviceFileSaver.share(bytes, fileName, mimeType),
+          ),
         ),
       );
-    }, format: 'JSON');
+    }
   }
 
   Future<void> _runExport(
@@ -488,11 +492,12 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
       return;
     }
     _wasBackgrounded = false;
+    _saveCancelled = false;
     setState(() => _isExporting = true);
     var completed = false;
     try {
       await action();
-      completed = true;
+      completed = !_saveCancelled;
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
