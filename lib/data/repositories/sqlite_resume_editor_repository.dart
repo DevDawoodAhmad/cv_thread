@@ -143,8 +143,8 @@ class SqliteResumeEditorRepository implements ResumeEditorRepository {
       final sections = await sectionDao.getByResumeId(resumeId);
       final nextOrder = sections.fold<int>(
         0,
-        (maximum, section) =>
-            section.sortOrder >= maximum ? section.sortOrder + 1 : maximum,
+            (maximum, section) =>
+        section.sortOrder >= maximum ? section.sortOrder + 1 : maximum,
       );
       final section = Section(
         resumeId: resumeId,
@@ -168,12 +168,12 @@ class SqliteResumeEditorRepository implements ResumeEditorRepository {
     return _database.transaction((transaction) async {
       final sectionDao = SectionDao(transaction);
       final section = await sectionDao.getById(sectionId);
-      if (section == null || section.type != 'custom') {
-        throw StateError('Only a saved custom section can be renamed.');
+      if (section == null || section.type == 'personal') {
+        throw StateError('This section cannot be renamed.');
       }
       final updated = section.copyWith(title: normalizedTitle);
       if (await sectionDao.update(updated) == 0) {
-        throw StateError('The custom section could not be renamed.');
+        throw StateError('The section could not be renamed.');
       }
       return updated;
     });
@@ -312,13 +312,13 @@ class SqliteResumeEditorRepository implements ResumeEditorRepository {
   }
 
   Future<void> _ensureDefaultSections(
-    SectionDao sectionDao,
-    int resumeId,
-  ) async {
+      SectionDao sectionDao,
+      int resumeId,
+      ) async {
     var sections = await sectionDao.getByResumeId(resumeId);
     final normalizeLegacyDefaultOrder =
         _findSection(sections, 'personal') == null &&
-        _findSection(sections, 'summary') != null;
+            _findSection(sections, 'summary') != null;
     var personal = _findSection(sections, 'personal');
     if (personal == null) {
       final legacySummary = _findSection(sections, 'summary');
@@ -353,7 +353,11 @@ class SqliteResumeEditorRepository implements ResumeEditorRepository {
       if (section == null) {
         throw StateError('The $title section could not be initialized.');
       }
-      final normalized = section.copyWith(type: type, title: title);
+      // Keep the name the user chose. Only fill in a missing one.
+      final normalized = section.copyWith(
+        type: type,
+        title: section.title.trim().isEmpty ? title : section.title,
+      );
       if (normalized.type != section.type ||
           normalized.title != section.title) {
         await sectionDao.update(normalized);
@@ -382,9 +386,9 @@ class SqliteResumeEditorRepository implements ResumeEditorRepository {
   }
 
   Future<void> _normalizeSectionOrder(
-    SectionDao sectionDao,
-    List<Section> orderedSections,
-  ) async {
+      SectionDao sectionDao,
+      List<Section> orderedSections,
+      ) async {
     for (var index = 0; index < orderedSections.length; index++) {
       final section = orderedSections[index];
       if (section.sortOrder != index) {
@@ -395,8 +399,8 @@ class SqliteResumeEditorRepository implements ResumeEditorRepository {
 
   int _nextSortOrder(List<Section> sections) => sections.fold<int>(
     0,
-    (maximum, section) =>
-        section.sortOrder >= maximum ? section.sortOrder + 1 : maximum,
+        (maximum, section) =>
+    section.sortOrder >= maximum ? section.sortOrder + 1 : maximum,
   );
 
   String _requireSectionTitle(String title) {
@@ -439,12 +443,12 @@ class SqliteResumeEditorRepository implements ResumeEditorRepository {
   }
 
   Future<void> _savePersonalBullet(
-    BulletDao bulletDao,
-    List<Bullet> existingBullets,
-    int entryId,
-    String label,
-    String value,
-  ) async {
+      BulletDao bulletDao,
+      List<Bullet> existingBullets,
+      int entryId,
+      String label,
+      String value,
+      ) async {
     final matching = existingBullets
         .where((bullet) => bullet.content.startsWith(label))
         .toList();
@@ -464,8 +468,8 @@ class SqliteResumeEditorRepository implements ResumeEditorRepository {
       final currentBullets = await bulletDao.getByEntryId(entryId);
       final sortOrder = currentBullets.fold<int>(
         0,
-        (maximum, bullet) =>
-            bullet.sortOrder >= maximum ? bullet.sortOrder + 1 : maximum,
+            (maximum, bullet) =>
+        bullet.sortOrder >= maximum ? bullet.sortOrder + 1 : maximum,
       );
       await bulletDao.insert(
         Bullet(entryId: entryId, content: content, sortOrder: sortOrder),

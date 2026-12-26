@@ -11,6 +11,7 @@ class ResumeLayout {
     this.photoScale = 1,
     this.linksAsNames = false,
     this.linkNames = const {},
+    this.showPageNumbers = true,
   });
 
   static const minTextScale = 0.8, maxTextScale = 1.3;
@@ -40,6 +41,9 @@ class ResumeLayout {
   /// Custom clickable text, keyed by link label (for example "LinkedIn").
   final Map<String, String> linkNames;
 
+  /// The "Page 1" line at the bottom of each PDF page.
+  final bool showPageNumbers;
+
   ResumeLayout copyWith({
     double? textScale,
     double? lineGap,
@@ -48,6 +52,7 @@ class ResumeLayout {
     double? photoScale,
     bool? linksAsNames,
     Map<String, String>? linkNames,
+    bool? showPageNumbers,
   }) {
     return ResumeLayout(
       textScale: textScale ?? this.textScale,
@@ -57,6 +62,7 @@ class ResumeLayout {
       photoScale: photoScale ?? this.photoScale,
       linksAsNames: linksAsNames ?? this.linksAsNames,
       linkNames: linkNames ?? this.linkNames,
+      showPageNumbers: showPageNumbers ?? this.showPageNumbers,
     );
   }
 
@@ -68,6 +74,7 @@ class ResumeLayout {
     'photoScale': photoScale,
     'linksAsNames': linksAsNames,
     'linkNames': linkNames,
+    'showPageNumbers': showPageNumbers,
   });
 
   /// Missing or damaged settings fall back to the defaults.
@@ -100,6 +107,7 @@ class ResumeLayout {
         pageMargin: number('pageMargin', 1, minPageMargin, maxPageMargin),
         photoScale: number('photoScale', 1, minPhotoScale, maxPhotoScale),
         linksAsNames: map['linksAsNames'] == true,
+        showPageNumbers: map['showPageNumbers'] != false,
         linkNames: {
           if (names is Map)
             for (final item in names.entries)

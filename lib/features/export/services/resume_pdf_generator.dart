@@ -161,7 +161,9 @@ class ResumePdfGenerator {
     pdf.addPage(
       pw.MultiPage(
         pageTheme: pageTheme,
-        footer: (context) => pw.Align(
+        footer: !layout.showPageNumbers
+            ? null
+            : (context) => pw.Align(
           alignment: pw.Alignment.centerRight,
           child: pw.Text(
             'Page ${context.pageNumber}',

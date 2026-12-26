@@ -201,7 +201,7 @@ class _UserDetailsEditorScreenState
       1 => _buildEntryStep(
         data,
         type: 'education',
-        title: 'Education',
+        title: _titleOf(data, 'education'),
         addLabel: 'Add another education',
         emptyMessage: 'Add a degree, course, or other education.',
         entryTitleLabel: 'Degree',
@@ -210,7 +210,7 @@ class _UserDetailsEditorScreenState
       2 => _buildEntryStep(
         data,
         type: 'experience',
-        title: 'Experience',
+        title: _titleOf(data, 'experience'),
         addLabel: 'Add another experience',
         emptyMessage: 'Add a role to highlight your experience.',
         entryTitleLabel: 'Role / Title',
@@ -223,7 +223,9 @@ class _UserDetailsEditorScreenState
       _ => _buildEntryStep(
         data,
         type: 'extras',
-        title: 'Projects, Certifications, or Languages',
+        title: _titleOf(data, 'extras') == 'Extras'
+            ? 'Projects, Certifications, or Languages'
+            : _titleOf(data, 'extras'),
         addLabel: 'Add an extra entry',
         emptyMessage: 'Add projects, certifications, languages, or awards.',
         entryTitleLabel: 'Project, certification, or language',
@@ -539,8 +541,8 @@ class _UserDetailsEditorScreenState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _StepTitle(
-          title: 'Skills',
+         _StepTitle(
+          title: _titleOf(data, 'skills'),
           description: 'Add skills that match the role you are targeting.',
         ),
         const SizedBox(height: 20),
@@ -778,8 +780,15 @@ class _UserDetailsEditorScreenState
       .where((section) => section.section.type == 'custom')
       .toList(growable: false);
 
+  /// The user's name for a built-in section.
+  String _titleOf(ResumeEditorData data, String type) =>
+      data.sectionOf(type)?.section.title ??
+          '${type[0].toUpperCase()}${type.substring(1)}';
+
   List<String> _stepNamesFor(ResumeEditorData data) => [
-    ..._baseStepNames,
+    _baseStepNames.first,
+    for (final type in const ['education', 'experience', 'skills', 'extras'])
+      _titleOf(data, type),
     for (final section in _customSections(data)) section.section.title,
   ];
 
@@ -1255,7 +1264,7 @@ class _SectionManagerDialogState extends ConsumerState<_SectionManagerDialog> {
                           color: AppColors.secondaryText,
                         ),
                       ),
-                      trailing: isCustom
+                      trailing: section.type != 'personal'
                           ? Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -1266,16 +1275,17 @@ class _SectionManagerDialogState extends ConsumerState<_SectionManagerDialog> {
                                 _renameSection(id!, section.title),
                             icon: const Icon(Icons.edit_outlined),
                           ),
-                          IconButton(
-                            key: ValueKey('delete-section-$id'),
-                            tooltip: item.entries.isEmpty
-                                ? 'Delete ${section.title}'
-                                : 'Remove entries before deleting',
-                            onPressed: item.entries.isEmpty
-                                ? () => _deleteSection(id!)
-                                : null,
-                            icon: const Icon(Icons.delete_outline),
-                          ),
+                          if (isCustom)
+                            IconButton(
+                              key: ValueKey('delete-section-$id'),
+                              tooltip: item.entries.isEmpty
+                                  ? 'Delete ${section.title}'
+                                  : 'Remove entries before deleting',
+                              onPressed: item.entries.isEmpty
+                                  ? () => _deleteSection(id!)
+                                  : null,
+                              icon: const Icon(Icons.delete_outline),
+                            ),
                         ],
                       )
                           : null,

@@ -159,6 +159,7 @@ class _ResumePreviewScreenState extends ConsumerState<ResumePreviewScreen> {
             onPanelSelected: (panel) =>
                 setState(() => _activePanel = panel),
             onLayoutChanged: (layout) => _updateStyle(layout: layout),
+            onSectionRenamed: _renameSection,
             onAccentSelected: (value) => _updateStyle(accentColor: value),
             onHeadingFontSelected: (value) =>
                 _updateStyle(headingFont: value),
@@ -167,6 +168,20 @@ class _ResumePreviewScreenState extends ConsumerState<ResumePreviewScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _renameSection(int sectionId, String title) async {
+    try {
+      await ref
+          .read(resumeEditorProvider(widget.resumeId).notifier)
+          .renameSection(sectionId, title);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not rename section: $error')),
+        );
+      }
+    }
   }
 
   Future<void> _updateStyle({
@@ -211,6 +226,7 @@ class _StyleCustomizationPanel extends StatelessWidget {
     required this.isUpdatingStyle,
     required this.onPanelSelected,
     required this.onLayoutChanged,
+    required this.onSectionRenamed,
     required this.onAccentSelected,
     required this.onHeadingFontSelected,
     required this.onBodyFontSelected,
@@ -221,6 +237,7 @@ class _StyleCustomizationPanel extends StatelessWidget {
   final bool isUpdatingStyle;
   final ValueChanged<_PreviewCustomization> onPanelSelected;
   final ValueChanged<ResumeLayout> onLayoutChanged;
+  final void Function(int sectionId, String title) onSectionRenamed;
   final ValueChanged<String> onAccentSelected;
   final ValueChanged<String> onHeadingFontSelected;
   final ValueChanged<String> onBodyFontSelected;
@@ -301,6 +318,7 @@ class _StyleCustomizationPanel extends StatelessWidget {
               _PreviewCustomization.layout => _LayoutOptions(
                 data: data,
                 onChanged: onLayoutChanged,
+                onSectionRenamed: onSectionRenamed,
               ),
             },
           ],
@@ -433,7 +451,13 @@ class _FontOptions extends StatelessWidget {
 }
 
 class _LayoutOptions extends StatefulWidget {
-  const _LayoutOptions({required this.data, required this.onChanged});
+  const _LayoutOptions({
+    required this.data,
+    required this.onChanged,
+    required this.onSectionRenamed,
+  });
+
+  final void Function(int sectionId, String title) onSectionRenamed;
 
   final ResumeEditorData data;
   final ValueChanged<ResumeLayout> onChanged;
@@ -527,6 +551,35 @@ class _LayoutOptionsState extends State<_LayoutOptions> {
     );
   }
 
+  Future<void> _renameHeading(int sectionId, String current) async {
+    var name = current;
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Rename section'),
+        content: TextFormField(
+          initialValue: current,
+          autofocus: true,
+          maxLength: 40,
+          onChanged: (value) => name = value,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(name.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (result != null && result.isNotEmpty && mounted) {
+      widget.onSectionRenamed(sectionId, result);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final hasPhoto =
@@ -607,6 +660,26 @@ class _LayoutOptionsState extends State<_LayoutOptions> {
                   onTap: () => _rename(link.key, link.value),
                 ),
           ],
+          SwitchListTile(
+            key: const ValueKey('layout-page-numbers'),
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Show page numbers'),
+            value: _draft.showPageNumbers,
+            onChanged: (value) =>
+                widget.onChanged(_draft.copyWith(showPageNumbers: value)),
+          ),
+          const _PanelLabel('Section names'),
+          for (final item in widget.data.sections)
+            if (item.section.type != 'personal' && item.section.id != null)
+              ListTile(
+                key: ValueKey('preview-rename-${item.section.id}'),
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: Text(item.section.title),
+                trailing: const Icon(Icons.edit_outlined, size: 18),
+                onTap: () =>
+                    _renameHeading(item.section.id!, item.section.title),
+              ),
           TextButton(
             onPressed: () => widget.onChanged(const ResumeLayout()),
             child: const Text('Reset layout'),

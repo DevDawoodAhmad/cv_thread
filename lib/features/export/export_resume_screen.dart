@@ -14,6 +14,7 @@ import '../editor/presentation/editor_providers.dart';
 import '../editor/user_details_editor_screen.dart';
 import '../notifications/notification_preferences.dart';
 import '../smart_phrases/ats_checker_screen.dart';
+import 'services/pdf_rasterizer.dart';
 import 'services/resume_docx_generator.dart';
 import 'services/resume_pdf_generator.dart';
 import 'services/bracket_placeholder_finder.dart';
@@ -262,6 +263,27 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
         SizedBox(
           width: double.infinity,
           child: OutlinedButton.icon(
+            key: const ValueKey('export_word_exact_action'),
+            onPressed: _isExporting
+                ? null
+                : () => _exportWord(data, filename, sameAsPreview: true),
+            icon: const Icon(Icons.image_outlined),
+            label: const Text('Export Word (same as preview)'),
+          ),
+        ),
+        const Padding(
+          padding: EdgeInsets.only(top: 4),
+          child: Text(
+            'Pages are pictures: not editable, links not clickable, and job '
+                'application systems cannot read them.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.secondaryText, fontSize: 12),
+          ),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
             key: const ValueKey('export_word_action'),
             onPressed: _isExporting ? null : () => _exportWord(data, filename),
             icon: const Icon(Icons.description_outlined),
@@ -404,9 +426,17 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
     }, format: 'PDF');
   }
 
-  Future<void> _exportWord(ResumeEditorData data, String filename) async {
+  Future<void> _exportWord(
+      ResumeEditorData data,
+      String filename, {
+        bool sameAsPreview = false,
+      }) async {
     await _runExport(() async {
-      final bytes = await _docxGenerator.buildDocx(data);
+      final bytes = sameAsPreview
+          ? _docxGenerator.buildPageImageDocx(
+        await rasterizePdf(await _generator.buildPdf(data), dpi: 200),
+      )
+          : await _docxGenerator.buildDocx(data);
       final docxName = '$filename.docx';
       await SharePlus.instance.share(
         ShareParams(
