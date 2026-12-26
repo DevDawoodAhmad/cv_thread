@@ -18,6 +18,81 @@ class ResumeDocxGenerator {
   static String sanitizeFilename(String title) =>
       ResumePdfGenerator.sanitizeFilename(title);
 
+  /// A Word file that looks exactly like the preview: each PDF page is placed
+  /// as a full A4 picture. The text in it cannot be edited or searched.
+  Uint8List buildPageImageDocx(List<Uint8List> pages) {
+    const width = 7560000, height = 10692000; // A4 in EMU
+    final body = StringBuffer();
+    final relations = StringBuffer();
+    final archive = Archive();
+    for (var index = 0; index < pages.length; index++) {
+      final number = index + 1;
+      archive.addFile(
+        ArchiveFile(
+          'word/media/page$number.png',
+          pages[index].length,
+          pages[index],
+        ),
+      );
+      relations.write(
+        '<Relationship Id="rIdPage$number" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/page$number.png"/>',
+      );
+      body.write(
+        '<w:p><w:pPr>${index == 0 ? '' : '<w:pageBreakBefore/>'}'
+            '<w:spacing w:before="0" w:after="0"/></w:pPr><w:r><w:drawing>'
+            '<wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="$number" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1">'
+            '<wp:simplePos x="0" y="0"/>'
+            '<wp:positionH relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionH>'
+            '<wp:positionV relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionV>'
+            '<wp:extent cx="$width" cy="$height"/><wp:wrapNone/>'
+            '<wp:docPr id="$number" name="Page $number"/>'
+            '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+            '<pic:pic><pic:nvPicPr><pic:cNvPr id="$number" name="Page $number"/><pic:cNvPicPr/></pic:nvPicPr>'
+            '<pic:blipFill><a:blip r:embed="rIdPage$number"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+            '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="$width" cy="$height"/></a:xfrm>'
+            '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>'
+            '</a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p>',
+      );
+    }
+    void add(String name, String xml) => archive.addFile(
+      ArchiveFile.string(
+        name,
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>$xml',
+      ),
+    );
+    add(
+      '[Content_Types].xml',
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+          '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+          '<Default Extension="xml" ContentType="application/xml"/>'
+          '<Default Extension="png" ContentType="image/png"/>'
+          '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+          '</Types>',
+    );
+    add(
+      '_rels/.rels',
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+          '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+          '</Relationships>',
+    );
+    add(
+      'word/_rels/document.xml.rels',
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">$relations</Relationships>',
+    );
+    add(
+      'word/document.xml',
+      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+          'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
+          'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '
+          'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+          'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+          '<w:body>$body<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>'
+          '<w:pgMar w:top="0" w:right="0" w:bottom="0" w:left="0"/>'
+          '</w:sectPr></w:body></w:document>',
+    );
+    return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
+  }
+
   Future<Uint8List> buildDocx(ResumeEditorData document) async {
     final output = document.forOutput;
     final personal = output.sectionOf('personal');
