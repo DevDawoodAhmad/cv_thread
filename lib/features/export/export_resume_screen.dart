@@ -266,41 +266,10 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
         SizedBox(
           width: double.infinity,
           child: OutlinedButton.icon(
-            key: const ValueKey('export_word_exact_action'),
-            onPressed: _isExporting
-                ? null
-                : () => _exportWord(data, filename, sameAsPreview: true),
-            icon: const Icon(Icons.image_outlined),
-            label: const Text('Export Word (same as preview)'),
-          ),
-        ),
-        const Padding(
-          padding: EdgeInsets.only(top: 4),
-          child: Text(
-            'Pages are pictures: not editable, links not clickable, and job '
-                'application systems cannot read them.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.secondaryText, fontSize: 12),
-          ),
-        ),
-        const SizedBox(height: 12),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
             key: const ValueKey('export_word_action'),
             onPressed: _isExporting ? null : () => _exportWord(data, filename),
             icon: const Icon(Icons.description_outlined),
             label: const Text('Export Word (.docx)'),
-          ),
-        ),
-        const SizedBox(height: 12),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            key: const ValueKey('export_json_backup_action'),
-            onPressed: _isExporting ? null : () => _backupJson(data, filename),
-            icon: const Icon(Icons.backup_outlined),
-            label: const Text('Back up JSON'),
           ),
         ),
         const SizedBox(height: 12),
@@ -330,6 +299,42 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
           'To keep links clickable, use Share. Printing to PDF can remove them.',
           textAlign: TextAlign.center,
           style: TextStyle(color: AppColors.secondaryText, fontSize: 12),
+        ),
+        ExpansionTile(
+          title: const Text('More options'),
+          shape: const Border(),
+          children: [
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                key: const ValueKey('export_word_exact_action'),
+                onPressed: _isExporting
+                    ? null
+                    : () => _exportWord(data, filename, sameAsPreview: true),
+                icon: const Icon(Icons.image_outlined),
+                label: const Text('Export Word (same as preview)'),
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: Text(
+                'Pages are pictures: not editable, links not clickable, and job '
+                    'application systems cannot read them.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppColors.secondaryText, fontSize: 12),
+              ),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                key: const ValueKey('export_json_backup_action'),
+                onPressed: _isExporting ? null : () => _backupJson(data, filename),
+                icon: const Icon(Icons.backup_outlined),
+                label: const Text('Back up JSON'),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 24),
         Material(

@@ -541,7 +541,7 @@ class _UserDetailsEditorScreenState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-         _StepTitle(
+        _StepTitle(
           title: _titleOf(data, 'skills'),
           description: 'Add skills that match the role you are targeting.',
         ),
@@ -1823,8 +1823,7 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
           hintText: hint,
           errorText: field == 'endDate' ? _dateOrderError : null,
           helperText: field == 'endDate'
-              ? _dateOrderInfo ??
-              'Choose the same month or a later month than the start date.'
+              ? _dateOrderInfo
               : null,
           suffixIcon: isDate
               ? const Icon(Icons.calendar_today_outlined, size: 18)

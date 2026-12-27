@@ -13,7 +13,7 @@ void main() {
       ProviderScope(
         overrides: [
           resumeRepositoryProvider.overrideWith(
-            (ref) async => _EmptyResumeRepository(),
+                (ref) async => _EmptyResumeRepository(),
           ),
         ],
         child: MaterialApp(theme: AppTheme.dark, home: const MainShellScreen()),
@@ -47,7 +47,7 @@ void main() {
     );
     expect(titleField.controller?.text, 'Design Lead');
 
-    await tester.tap(_navigationDestination('Profile'));
+    await tester.tap(_navigationDestination('Settings'));
     await tester.pumpAndSettle();
     await tester.drag(
       find.byKey(const ValueKey('profile_settings_list')),
@@ -95,10 +95,10 @@ class _EmptyResumeRepository implements ResumeRepository {
 
   @override
   Future<Resume> duplicate(
-    int id, {
-    required String title,
-    required String timestamp,
-  }) async {
+      int id, {
+        required String title,
+        required String timestamp,
+      }) async {
     throw UnimplementedError();
   }
 }

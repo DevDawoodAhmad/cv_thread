@@ -75,9 +75,9 @@ class _CreateLaunchpadScreenState extends ConsumerState<CreateLaunchpadScreen> {
                 mainAxisSpacing: 12,
                 childAspectRatio: 0.78,
               ),
-              itemCount: cvTemplateOptions.length,
+              itemCount: cvPickerTemplates.length,
               itemBuilder: (context, index) {
-                final template = cvTemplateOptions[index];
+                final template = cvPickerTemplates[index];
                 return TemplateCatalogCard(
                   template: template,
                   accentColor: AppColors.primary,

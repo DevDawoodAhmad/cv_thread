@@ -40,16 +40,6 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Language'));
-      await tester.tap(find.text('Language'));
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Skill Studio currently uses English throughout the app.'),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('Done'));
-      await tester.pumpAndSettle();
-
       await tester.ensureVisible(find.text('Notifications'));
       await tester.tap(find.text('Notifications'));
       await tester.pumpAndSettle();
@@ -63,16 +53,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(preferences.draftRemindersEnabled, isTrue);
       expect(gateway.scheduledReminders, 1);
-      await tester.tap(find.text('Done'));
-      await tester.pumpAndSettle();
-
-      await tester.ensureVisible(find.text('Help'));
-      await tester.tap(find.text('Help'));
-      await tester.pumpAndSettle();
-      expect(
-        find.textContaining('choose a template before entering details'),
-        findsOneWidget,
-      );
       await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();
 

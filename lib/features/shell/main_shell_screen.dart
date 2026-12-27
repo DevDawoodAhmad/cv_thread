@@ -59,7 +59,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
             ),
             CreateLaunchpadScreen(onResumeCreated: _openCreatedResume),
             const SmartToolsScreen(),
-            ProfileScreen(onOpenCollections: () => _selectTab(0)),
+            ProfileScreen(),
           ],
         ),
         bottomNavigationBar: NavigationBar(
@@ -101,9 +101,9 @@ class _MainShellScreenState extends State<MainShellScreen> {
               label: 'Tools',
             ),
             NavigationDestination(
-              icon: Icon(Icons.person_outline, color: AppColors.secondaryText),
-              selectedIcon: Icon(Icons.person, color: AppColors.primary),
-              label: 'Profile',
+              icon: Icon(Icons.settings_outlined, color: AppColors.secondaryText),
+              selectedIcon: Icon(Icons.settings, color: AppColors.primary),
+              label: 'Settings',
             ),
           ],
         ),

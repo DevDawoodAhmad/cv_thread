@@ -194,6 +194,11 @@ const cvTemplateLayoutIds = <String, String>{
   'project_lead': 'executive',
 };
 
+/// One entry per real design. Alias ids stay valid for saved CVs.
+final cvPickerTemplates = cvTemplateOptions
+    .where((template) => !cvTemplateLayoutIds.containsKey(template.id))
+    .toList(growable: false);
+
 String cvTemplateLayoutId(String templateId) {
   final layoutId = cvTemplateLayoutIds[templateId] ?? templateId;
   return cvTemplateOptions.any((template) => template.id == layoutId)

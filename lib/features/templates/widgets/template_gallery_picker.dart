@@ -5,9 +5,9 @@ import '../template_catalog.dart';
 import 'template_catalog_card.dart';
 
 Future<String?> showTemplateGalleryPicker(
-  BuildContext context, {
-  String initialTemplateId = 'modern',
-}) {
+    BuildContext context, {
+      String initialTemplateId = 'modern',
+    }) {
   return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
@@ -74,9 +74,9 @@ class _TemplateGalleryPickerState extends State<_TemplateGalleryPicker> {
                 mainAxisSpacing: 12,
                 childAspectRatio: 0.78,
               ),
-              itemCount: cvTemplateOptions.length,
+              itemCount: cvPickerTemplates.length,
               itemBuilder: (context, index) {
-                final template = cvTemplateOptions[index];
+                final template = cvPickerTemplates[index];
                 return TemplateCatalogCard(
                   template: template,
                   accentColor: AppColors.primary,

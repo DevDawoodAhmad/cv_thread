@@ -51,6 +51,7 @@ class CvThreadApp extends StatelessWidget {
     return MaterialApp(
       title: AppConfig.appName,
       theme: AppTheme.dark,
+      debugShowCheckedModeBanner: false,
       initialRoute: initialRoute,
       // Without this, "/home" would also push "/" and its parents.
       onGenerateInitialRoutes: (route) => [

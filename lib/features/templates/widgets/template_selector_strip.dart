@@ -25,10 +25,10 @@ class TemplateSelectorStrip extends StatelessWidget {
         key: const ValueKey('bottom_template_strip'),
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        itemCount: cvTemplateOptions.length,
+        itemCount: cvPickerTemplates.length,
         separatorBuilder: (context, index) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
-          final template = cvTemplateOptions[index];
+          final template = cvPickerTemplates[index];
           final selected = template.id == selectedTemplateId;
           return SizedBox(
             width: 112,
@@ -72,7 +72,7 @@ class TemplateSelectorStrip extends StatelessWidget {
                       ),
                       Text(
                         '${template.columnCount}-Col · '
-                        '${template.supportsPhoto ? 'Photo' : 'ATS / No-Photo'}',
+                            '${template.supportsPhoto ? 'Photo' : 'ATS / No-Photo'}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
