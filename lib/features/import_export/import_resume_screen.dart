@@ -118,16 +118,9 @@ class _ImportResumeScreenState extends ConsumerState<ImportResumeScreen> {
 
   Future<void> _pickFile() async {
     try {
-      final file = await openFile(
-        acceptedTypeGroups: const [
-          XTypeGroup(
-            label: 'Resume',
-            extensions: ['json', 'txt'],
-            mimeTypes: ['application/json', 'text/plain'],
-            uniformTypeIdentifiers: ['public.json', 'public.plain-text'],
-          ),
-        ],
-      );
+      // No type filter: Android often labels a saved .json file as a generic
+      // file and greys it out. The content is validated on import instead.
+      final file = await openFile();
       if (file == null) {
         return;
       }
@@ -137,6 +130,7 @@ class _ImportResumeScreenState extends ConsumerState<ImportResumeScreen> {
           _inputController.text = text;
           _error = null;
         });
+        if (text.trimLeft().startsWith('{')) await _import();
       }
     } catch (error) {
       if (mounted) {

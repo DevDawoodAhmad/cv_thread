@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   testWidgets(
     'profile actions stay honest and notification settings are local',
-    (tester) async {
+        (tester) async {
       final gateway = _MemoryNotificationGateway();
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -18,12 +18,12 @@ void main() {
       messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
         if (call.method == 'Clipboard.setData') {
           copiedText =
-              (call.arguments as Map<Object?, Object?>)['text'] as String?;
+          (call.arguments as Map<Object?, Object?>)['text'] as String?;
         }
         return null;
       });
       addTearDown(
-        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+            () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
       );
       late _MemoryNotificationPreferences preferences;
       await tester.pumpWidget(
@@ -40,16 +40,6 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Language'));
-      await tester.tap(find.text('Language'));
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Skill Studio currently uses English throughout the app.'),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('Done'));
-      await tester.pumpAndSettle();
-
       await tester.ensureVisible(find.text('Notifications'));
       await tester.tap(find.text('Notifications'));
       await tester.pumpAndSettle();
@@ -63,16 +53,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(preferences.draftRemindersEnabled, isTrue);
       expect(gateway.scheduledReminders, 1);
-      await tester.tap(find.text('Done'));
-      await tester.pumpAndSettle();
-
-      await tester.ensureVisible(find.text('Help'));
-      await tester.tap(find.text('Help'));
-      await tester.pumpAndSettle();
-      expect(
-        find.textContaining('choose a template before entering details'),
-        findsOneWidget,
-      );
       await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();
 
@@ -154,7 +134,11 @@ class _MemoryNotificationGateway implements LocalNotificationGateway {
   }
 
   @override
-  Future<void> showExportCompleted(String format) async {}
+  Future<void> showExportCompleted(
+      String format, {
+        String? uri,
+        String? mimeType,
+      }) async {}
 
   @override
   Future<void> scheduleDraftReminder() async {

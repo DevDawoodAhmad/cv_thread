@@ -29,8 +29,8 @@ class _TemplateSelectionScreenState
     final savedTemplateId = editor.asData?.value.resume.templateId;
     final selectedTemplateId =
         _selectedTemplateId ??
-            (cvTemplateOptions.any((template) => template.id == savedTemplateId)
-                ? savedTemplateId!
+            (cvTemplateOptionForId(savedTemplateId ?? '') != null
+                ? cvTemplateLayoutId(savedTemplateId!)
                 : 'modern');
 
     return Scaffold(
@@ -50,7 +50,7 @@ class _TemplateSelectionScreenState
               ref.read(resumeEditorProvider(widget.resumeId).notifier).reload(),
         ),
         data: (data) {
-          final templates = cvTemplateOptions
+          final templates = cvPickerTemplates
               .where(
                 (template) =>
             _activeFilter == 'All' ||

@@ -34,6 +34,8 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
   String? _filename;
   bool _isExporting = false;
   bool _saveCancelled = false;
+  String? _savedUri;
+  String? _savedMime;
   bool _wasBackgrounded = false;
   final _generator = const ResumePdfGenerator();
   final _docxGenerator = const ResumeDocxGenerator();
@@ -257,28 +259,7 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
               ),
             )
                 : const Icon(Icons.picture_as_pdf_outlined),
-            label: Text(kIsWeb ? 'Download PDF' : 'Save & Preview PDF'),
-          ),
-        ),
-        const SizedBox(height: 12),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            key: const ValueKey('export_word_exact_action'),
-            onPressed: _isExporting
-                ? null
-                : () => _exportWord(data, filename, sameAsPreview: true),
-            icon: const Icon(Icons.image_outlined),
-            label: const Text('Export Word (same as preview)'),
-          ),
-        ),
-        const Padding(
-          padding: EdgeInsets.only(top: 4),
-          child: Text(
-            'Pages are pictures: not editable, links not clickable, and job '
-                'application systems cannot read them.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.secondaryText, fontSize: 12),
+            label: Text(kIsWeb ? 'Download PDF' : 'Save PDF'),
           ),
         ),
         const SizedBox(height: 12),
@@ -289,16 +270,6 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
             onPressed: _isExporting ? null : () => _exportWord(data, filename),
             icon: const Icon(Icons.description_outlined),
             label: const Text('Export Word (.docx)'),
-          ),
-        ),
-        const SizedBox(height: 12),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            key: const ValueKey('export_json_backup_action'),
-            onPressed: _isExporting ? null : () => _backupJson(data, filename),
-            icon: const Icon(Icons.backup_outlined),
-            label: const Text('Back up JSON'),
           ),
         ),
         const SizedBox(height: 12),
@@ -328,6 +299,42 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
           'To keep links clickable, use Share. Printing to PDF can remove them.',
           textAlign: TextAlign.center,
           style: TextStyle(color: AppColors.secondaryText, fontSize: 12),
+        ),
+        ExpansionTile(
+          title: const Text('More options'),
+          shape: const Border(),
+          children: [
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                key: const ValueKey('export_word_exact_action'),
+                onPressed: _isExporting
+                    ? null
+                    : () => _exportWord(data, filename, sameAsPreview: true),
+                icon: const Icon(Icons.image_outlined),
+                label: const Text('Export Word (same as preview)'),
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: Text(
+                'Pages are pictures: not editable, links not clickable, and job '
+                    'application systems cannot read them.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppColors.secondaryText, fontSize: 12),
+              ),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                key: const ValueKey('export_json_backup_action'),
+                onPressed: _isExporting ? null : () => _backupJson(data, filename),
+                icon: const Icon(Icons.backup_outlined),
+                label: const Text('Back up JSON'),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 24),
         Material(
@@ -397,14 +404,8 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
         final bytes = await _generator.buildPdf(data);
         await Printing.sharePdf(bytes: bytes, filename: '$filename.pdf');
       } else {
-        // Build first, so a layout error is reported instead of leaving the
-        // system print dialog loading forever.
         final bytes = await _generator.buildPdf(data);
-        await Printing.layoutPdf(
-          name: '$filename.pdf',
-          format: PdfPageFormat.a4,
-          onLayout: (_) async => bytes,
-        );
+        await _deliver(bytes, '$filename.pdf', 'application/pdf');
       }
     }, format: 'PDF');
   }
@@ -464,17 +465,24 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
       await DeviceFileSaver.share(bytes, fileName, mimeType);
       return;
     }
-    if (!await DeviceFileSaver.save(bytes, fileName)) {
+    final saved = await DeviceFileSaver.save(bytes, fileName, mimeType);
+    if (saved == null) {
       _saveCancelled = true;
       return;
     }
+    _savedUri = DeviceFileSaver.canOpen ? saved : null;
+    _savedMime = mimeType;
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Saved $fileName'),
           action: SnackBarAction(
-            label: 'Share',
-            onPressed: () => DeviceFileSaver.share(bytes, fileName, mimeType),
+            label: DeviceFileSaver.canOpen ? 'Open' : 'Share',
+            onPressed: () async {
+              if (!await DeviceFileSaver.open(saved, mimeType)) {
+                await DeviceFileSaver.share(bytes, fileName, mimeType);
+              }
+            },
           ),
         ),
       );
@@ -493,6 +501,7 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
     }
     _wasBackgrounded = false;
     _saveCancelled = false;
+    _savedUri = null;
     setState(() => _isExporting = true);
     var completed = false;
     try {
@@ -512,11 +521,17 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
     final notificationsEnabled =
         ref.read(notificationPreferencesProvider).asData?.value.enabled ??
             false;
-    if (completed && _wasBackgrounded && notificationsEnabled) {
+    if (completed &&
+        (_savedUri != null || _wasBackgrounded) &&
+        notificationsEnabled) {
       try {
         await ref
             .read(localNotificationGatewayProvider)
-            .showExportCompleted(format);
+            .showExportCompleted(
+          format,
+          uri: _savedUri,
+          mimeType: _savedMime,
+        );
       } catch (error) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
