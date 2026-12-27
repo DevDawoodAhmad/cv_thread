@@ -7,6 +7,7 @@ import '../../core/app_config.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../notifications/notification_preferences.dart';
+import '../tour/app_tour.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -40,6 +41,7 @@ class ProfileScreen extends ConsumerWidget {
               title: 'Support',
               onItemTap: (label) => _onSettingTap(context, label),
               items: const [
+                _SettingItem(Icons.explore_outlined, 'App tour'),
                 _SettingItem(Icons.email_outlined, 'Contact support'),
                 _SettingItem(Icons.star_border_rounded, 'Rate the app'),
                 _SettingItem(Icons.privacy_tip_outlined, 'Privacy policy'),
@@ -61,6 +63,8 @@ class ProfileScreen extends ConsumerWidget {
     switch (label) {
       case 'Notifications':
         _showNotificationSettings(context);
+      case 'App tour':
+        tourReplayRequests.value++;
       case 'Contact support':
         _contactSupport(context);
       case 'Rate the app':

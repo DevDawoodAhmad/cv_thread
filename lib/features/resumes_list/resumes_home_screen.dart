@@ -11,7 +11,16 @@ import '../templates/widgets/template_gallery_picker.dart';
 import 'presentation/resumes_providers.dart';
 
 class ResumesHomeScreen extends ConsumerStatefulWidget {
-  const ResumesHomeScreen({this.onOpenProfile, this.onOpenTools, super.key});
+  final Key? createKey;
+  final Key? importKey;
+
+  const ResumesHomeScreen({
+    this.onOpenProfile,
+    this.onOpenTools,
+    this.createKey,
+    this.importKey,
+    super.key,
+  });
 
   final VoidCallback? onOpenProfile;
   final VoidCallback? onOpenTools;
@@ -46,13 +55,19 @@ class _ResumesHomeScreenState extends ConsumerState<ResumesHomeScreen> {
           children: [
             _HomeHeader(onOpenProfile: widget.onOpenProfile),
             const SizedBox(height: 22),
-            _CreateHeroCard(onCreate: _createResume),
+            KeyedSubtree(
+              key: widget.createKey,
+              child: _CreateHeroCard(onCreate: _createResume),
+            ),
             const SizedBox(height: 12),
-            OutlinedButton.icon(
-              key: const ValueKey('import_resume_action'),
-              onPressed: _importResume,
-              icon: const Icon(Icons.file_upload_outlined),
-              label: const Text('Import a resume'),
+            KeyedSubtree(
+              key: widget.importKey,
+              child: OutlinedButton.icon(
+                key: const ValueKey('import_resume_action'),
+                onPressed: _importResume,
+                icon: const Icon(Icons.file_upload_outlined),
+                label: const Text('Import a resume'),
+              ),
             ),
             const SizedBox(height: 24),
             _SectionHeading(

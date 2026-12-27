@@ -58,14 +58,14 @@ class CvThreadApp extends StatelessWidget {
         MaterialPageRoute<void>(
           settings: RouteSettings(name: route),
           builder: (context) => route == '/home'
-              ? const MainShellScreen()
+              ? const MainShellScreen(showTour: true)
               : const OnboardingScreen(onFinished: _saveOnboardingDone),
         ),
       ],
       routes: {
         '/onboarding': (context) =>
         const OnboardingScreen(onFinished: _saveOnboardingDone),
-        '/home': (context) => const MainShellScreen(),
+        '/home': (context) => const MainShellScreen(showTour: true),
       },
     );
   }
