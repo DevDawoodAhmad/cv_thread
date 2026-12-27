@@ -467,6 +467,14 @@ class _LayoutOptions extends StatefulWidget {
 }
 
 class _LayoutOptionsState extends State<_LayoutOptions> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
   /// Follows the slider while dragging. The page redraws on release.
   late ResumeLayout _draft = widget.data.resume.layout;
 
@@ -589,102 +597,113 @@ class _LayoutOptionsState extends State<_LayoutOptions> {
             ) ??
                 false);
     final links = _links;
+    // Taller, with an always visible scrollbar, so people can tell that more
+    // settings sit below the sliders.
     return SizedBox(
-      height: 210,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-        children: [
-          _slider(
-            'text',
-            'Text size',
-            _draft.textScale,
-            ResumeLayout.minTextScale,
-            ResumeLayout.maxTextScale,
-                (v) => _draft.copyWith(textScale: v),
-          ),
-          _slider(
-            'line',
-            'Line spacing',
-            _draft.lineGap,
-            ResumeLayout.minLineGap,
-            ResumeLayout.maxLineGap,
-                (v) => _draft.copyWith(lineGap: v),
-          ),
-          _slider(
-            'section',
-            'Section spacing',
-            _draft.sectionSpacing,
-            ResumeLayout.minSectionSpacing,
-            ResumeLayout.maxSectionSpacing,
-                (v) => _draft.copyWith(sectionSpacing: v),
-          ),
-          _slider(
-            'margin',
-            'Page margins',
-            _draft.pageMargin,
-            ResumeLayout.minPageMargin,
-            ResumeLayout.maxPageMargin,
-                (v) => _draft.copyWith(pageMargin: v),
-          ),
-          if (hasPhoto)
+      height: (MediaQuery.sizeOf(context).height * 0.4).clamp(210.0, 360.0),
+      child: Scrollbar(
+        controller: _scroll,
+        thumbVisibility: true,
+        child: ListView(
+          controller: _scroll,
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+          children: [
+            const Text(
+              'Scroll for links, page numbers and section names',
+              style: TextStyle(color: AppColors.secondaryText, fontSize: 12),
+            ),
             _slider(
-              'photo',
-              'Photo circle',
-              _draft.photoScale,
-              ResumeLayout.minPhotoScale,
-              ResumeLayout.maxPhotoScale,
-                  (v) => _draft.copyWith(photoScale: v),
+              'text',
+              'Text size',
+              _draft.textScale,
+              ResumeLayout.minTextScale,
+              ResumeLayout.maxTextScale,
+                  (v) => _draft.copyWith(textScale: v),
             ),
-          if (links.isNotEmpty) ...[
+            _slider(
+              'line',
+              'Line spacing',
+              _draft.lineGap,
+              ResumeLayout.minLineGap,
+              ResumeLayout.maxLineGap,
+                  (v) => _draft.copyWith(lineGap: v),
+            ),
+            _slider(
+              'section',
+              'Section spacing',
+              _draft.sectionSpacing,
+              ResumeLayout.minSectionSpacing,
+              ResumeLayout.maxSectionSpacing,
+                  (v) => _draft.copyWith(sectionSpacing: v),
+            ),
+            _slider(
+              'margin',
+              'Page margins',
+              _draft.pageMargin,
+              ResumeLayout.minPageMargin,
+              ResumeLayout.maxPageMargin,
+                  (v) => _draft.copyWith(pageMargin: v),
+            ),
+            if (hasPhoto)
+              _slider(
+                'photo',
+                'Photo circle',
+                _draft.photoScale,
+                ResumeLayout.minPhotoScale,
+                ResumeLayout.maxPhotoScale,
+                    (v) => _draft.copyWith(photoScale: v),
+              ),
+            if (links.isNotEmpty) ...[
+              SwitchListTile(
+                key: const ValueKey('layout-link-names'),
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Show links as icon and name'),
+                subtitle: const Text('Off shows the full web address.'),
+                value: _draft.linksAsNames,
+                onChanged: (value) =>
+                    widget.onChanged(_draft.copyWith(linksAsNames: value)),
+              ),
+              if (_draft.linksAsNames)
+                for (final link in links.entries)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    leading: Icon(LinkBrand.of(link.key, link.value).icon),
+                    title: Text(
+                      _draft.linkNames[link.key]?.isNotEmpty == true
+                          ? _draft.linkNames[link.key]!
+                          : LinkBrand.of(link.key, link.value).name,
+                    ),
+                    trailing: const Icon(Icons.edit_outlined, size: 18),
+                    onTap: () => _rename(link.key, link.value),
+                  ),
+            ],
             SwitchListTile(
-              key: const ValueKey('layout-link-names'),
+              key: const ValueKey('layout-page-numbers'),
               contentPadding: EdgeInsets.zero,
-              title: const Text('Show links as icon and name'),
-              subtitle: const Text('Off shows the full web address.'),
-              value: _draft.linksAsNames,
+              title: const Text('Show page numbers'),
+              value: _draft.showPageNumbers,
               onChanged: (value) =>
-                  widget.onChanged(_draft.copyWith(linksAsNames: value)),
+                  widget.onChanged(_draft.copyWith(showPageNumbers: value)),
             ),
-            if (_draft.linksAsNames)
-              for (final link in links.entries)
+            const _PanelLabel('Section names'),
+            for (final item in widget.data.sections)
+              if (item.section.type != 'personal' && item.section.id != null)
                 ListTile(
+                  key: ValueKey('preview-rename-${item.section.id}'),
                   contentPadding: EdgeInsets.zero,
                   dense: true,
-                  leading: Icon(LinkBrand.of(link.key, link.value).icon),
-                  title: Text(
-                    _draft.linkNames[link.key]?.isNotEmpty == true
-                        ? _draft.linkNames[link.key]!
-                        : LinkBrand.of(link.key, link.value).name,
-                  ),
+                  title: Text(item.section.title),
                   trailing: const Icon(Icons.edit_outlined, size: 18),
-                  onTap: () => _rename(link.key, link.value),
+                  onTap: () =>
+                      _renameHeading(item.section.id!, item.section.title),
                 ),
+            TextButton(
+              onPressed: () => widget.onChanged(const ResumeLayout()),
+              child: const Text('Reset layout'),
+            ),
           ],
-          SwitchListTile(
-            key: const ValueKey('layout-page-numbers'),
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Show page numbers'),
-            value: _draft.showPageNumbers,
-            onChanged: (value) =>
-                widget.onChanged(_draft.copyWith(showPageNumbers: value)),
-          ),
-          const _PanelLabel('Section names'),
-          for (final item in widget.data.sections)
-            if (item.section.type != 'personal' && item.section.id != null)
-              ListTile(
-                key: ValueKey('preview-rename-${item.section.id}'),
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                title: Text(item.section.title),
-                trailing: const Icon(Icons.edit_outlined, size: 18),
-                onTap: () =>
-                    _renameHeading(item.section.id!, item.section.title),
-              ),
-          TextButton(
-            onPressed: () => widget.onChanged(const ResumeLayout()),
-            child: const Text('Reset layout'),
-          ),
-        ],
+        ),
       ),
     );
   }

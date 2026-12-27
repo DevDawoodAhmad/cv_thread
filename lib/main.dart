@@ -5,6 +5,7 @@ import 'core/app_config.dart';
 import 'core/theme/app_theme.dart';
 import 'data/daos/app_preferences_dao.dart';
 import 'data/local/app_database.dart';
+import 'features/notifications/local_notification_gateway.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/shell/main_shell_screen.dart';
 
@@ -28,6 +29,7 @@ Future<void> main() async {
       ),
     ),
   );
+  await FlutterLocalNotificationGateway().openFromLaunch();
 }
 
 Future<void> _saveOnboardingDone() async {

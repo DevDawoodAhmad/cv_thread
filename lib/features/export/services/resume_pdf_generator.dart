@@ -286,18 +286,6 @@ class ResumePdfGenerator {
             ),
           ),
       ],
-      if (summary != null && summary.isNotEmpty) ...[
-        pw.SizedBox(height: 12 * _sectionSpacing),
-        pw.Text(
-          _safePdfText(summary),
-          style: pw.TextStyle(
-            font: bodyFont,
-            fontSize: 8 * _scale,
-            color: sidebarMuted,
-            lineSpacing: 1.8 + _lineGap,
-          ),
-        ),
-      ],
       if (skills.isNotEmpty) ...[
         pw.SizedBox(height: 14 * _sectionSpacing),
         pw.Text(
@@ -330,7 +318,27 @@ class ResumePdfGenerator {
       ],
     ];
 
-    final mainWidgets = <pw.Widget>[];
+    // The summary reads best at the top of the wide column.
+    final mainWidgets = <pw.Widget>[
+      if (summary != null && summary.isNotEmpty) ...[
+        _buildSectionHeading(
+          'Profile',
+          accent: accent,
+          headingFont: headingFont,
+          minimal: false,
+          classic: false,
+        ),
+        pw.Text(
+          _safePdfText(summary),
+          style: pw.TextStyle(
+            font: bodyFont,
+            fontSize: 9 * _scale,
+            color: PdfColors.grey800,
+            lineSpacing: 2 + _lineGap,
+          ),
+        ),
+      ],
+    ];
     for (final section in document.sections) {
       final type = section.section.type.toLowerCase();
       if (!section.section.isVisible ||

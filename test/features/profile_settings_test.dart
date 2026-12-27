@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   testWidgets(
     'profile actions stay honest and notification settings are local',
-    (tester) async {
+        (tester) async {
       final gateway = _MemoryNotificationGateway();
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -18,12 +18,12 @@ void main() {
       messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
         if (call.method == 'Clipboard.setData') {
           copiedText =
-              (call.arguments as Map<Object?, Object?>)['text'] as String?;
+          (call.arguments as Map<Object?, Object?>)['text'] as String?;
         }
         return null;
       });
       addTearDown(
-        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+            () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
       );
       late _MemoryNotificationPreferences preferences;
       await tester.pumpWidget(
@@ -154,7 +154,11 @@ class _MemoryNotificationGateway implements LocalNotificationGateway {
   }
 
   @override
-  Future<void> showExportCompleted(String format) async {}
+  Future<void> showExportCompleted(
+      String format, {
+        String? uri,
+        String? mimeType,
+      }) async {}
 
   @override
   Future<void> scheduleDraftReminder() async {
