@@ -11,7 +11,7 @@ abstract final class AppColors {
   static const outline = Color(0xFFEBD3B5);
 
   static const primary = Color(0xFFC2410C);
-  static const teal = Color(0xFF0F7B55);
+  static const teal = Color(0xFF8C4A2F);
   static const aiAccent = Color(0xFFB45309);
   static const error = Color(0xFFB4233C);
 
@@ -22,7 +22,7 @@ abstract final class AppColors {
 
   // Template accents. Each template card can have a recognisable identity.
   static const templateIndigo = Color(0xFF6D3FD1);
-  static const templateEmerald = Color(0xFF0F7B55);
+  static const templateEmerald = Color(0xFF7A3E2E);
   static const templateBlue = Color(0xFF1565C0);
   static const templateCoral = Color(0xFFD6336C);
   static const templateAmber = Color(0xFFC2410C);

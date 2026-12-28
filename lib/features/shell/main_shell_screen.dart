@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/motion.dart';
+
 import '../../core/theme/app_colors.dart';
 import '../../domain/models/resume.dart';
 import '../editor/user_details_editor_screen.dart';
@@ -135,17 +137,20 @@ class _MainShellScreenState extends State<MainShellScreen> {
         children: [
           Scaffold(
             backgroundColor: AppColors.background,
-            body: IndexedStack(
-              index: _selectedIndex,
-              children: [
-                ResumesHomeScreen(createKey: _createKey, importKey: _importKey),
-                CreateLaunchpadScreen(onResumeCreated: _openCreatedResume),
-                ResumesHomeScreen(
-                  showCollections: true,
-                  active: _selectedIndex == 2,
-                ),
-                ProfileScreen(),
-              ],
+            body: FadeOnChange(
+              value: _selectedIndex,
+              child: IndexedStack(
+                index: _selectedIndex,
+                children: [
+                  ResumesHomeScreen(createKey: _createKey, importKey: _importKey),
+                  CreateLaunchpadScreen(onResumeCreated: _openCreatedResume),
+                  ResumesHomeScreen(
+                    showCollections: true,
+                    active: _selectedIndex == 2,
+                  ),
+                  ProfileScreen(),
+                ],
+              ),
             ),
             bottomNavigationBar: KeyedSubtree(
               key: _navKey,
@@ -153,18 +158,6 @@ class _MainShellScreenState extends State<MainShellScreen> {
                 key: const ValueKey('main_navigation'),
                 selectedIndex: _selectedIndex,
                 onDestinationSelected: _selectTab,
-                backgroundColor: AppColors.surface,
-                indicatorColor: const Color(0x40FFCE1B),
-                labelTextStyle: WidgetStateProperty.resolveWith(
-                      (states) => TextStyle(
-                    color: states.contains(WidgetState.selected)
-                        ? AppColors.primary
-                        : AppColors.secondaryText,
-                    fontWeight: states.contains(WidgetState.selected)
-                        ? FontWeight.w700
-                        : FontWeight.w500,
-                  ),
-                ),
                 destinations: const [
                   NavigationDestination(
                     icon: Icon(

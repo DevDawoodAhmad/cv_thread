@@ -72,6 +72,11 @@ flutter:
   uses-material-design: true
 
   fonts:
+    - family: PlusJakartaSans
+      fonts:
+        - asset: assets/fonts/PlusJakartaSans-Regular.ttf
+        - asset: assets/fonts/PlusJakartaSans-Bold.ttf
+          weight: 700
     - family: FaBrands
       fonts:
         - asset: assets/fonts/fa-brands-400.ttf

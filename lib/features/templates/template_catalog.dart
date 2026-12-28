@@ -177,6 +177,54 @@ const cvTemplateOptions = [
     columnCount: 2,
     description: 'Balanced leadership sidebar',
   ),
+  CvTemplateOption(
+    id: 'studio_noir', label: 'Noir', category: 'Creative',
+    supportsPhoto: true, columnCount: 2, description: 'Dark with blue blocks',
+  ),
+  CvTemplateOption(
+    id: 'studio_forest', label: 'Forest', category: 'Creative',
+    supportsPhoto: true, columnCount: 2, description: 'Deep green with gold',
+  ),
+  CvTemplateOption(
+    id: 'studio_sunburst', label: 'Sunburst', category: 'Creative',
+    supportsPhoto: true, columnCount: 2, description: 'Bold circles',
+  ),
+  CvTemplateOption(
+    id: 'studio_peach', label: 'Peach', category: 'Creative',
+    supportsPhoto: true, columnCount: 2, description: 'Soft peach header',
+  ),
+  CvTemplateOption(
+    id: 'studio_violet', label: 'Violet', category: 'Creative',
+    supportsPhoto: true, columnCount: 2, description: 'Violet point header',
+  ),
+  CvTemplateOption(
+    id: 'studio_clarity', label: 'Clarity', category: 'Creative',
+    supportsPhoto: true, columnCount: 2, description: 'Centered photo, green titles',
+  ),
+  CvTemplateOption(
+    id: 'studio_clean', label: 'Clean', category: 'Creative',
+    supportsPhoto: true, columnCount: 2, description: 'Quiet two-column page',
+  ),
+  CvTemplateOption(
+    id: 'studio_meadow', label: 'Meadow', category: 'Creative',
+    supportsPhoto: true, columnCount: 2, description: 'Soft green and blue corners',
+  ),
+  CvTemplateOption(
+    id: 'studio_mint', label: 'Mint', category: 'Creative',
+    supportsPhoto: true, columnCount: 2, description: 'Mint splash behind photo',
+  ),
+  CvTemplateOption(
+    id: 'studio_blush', label: 'Blush', category: 'Creative',
+    supportsPhoto: true, columnCount: 2, description: 'Rose wash in the corner',
+  ),
+  CvTemplateOption(
+    id: 'studio_coral', label: 'Coral', category: 'Creative',
+    supportsPhoto: true, columnCount: 2, description: 'Warm coral headings',
+  ),
+  CvTemplateOption(
+    id: 'studio_ledger', label: 'Ledger', category: 'Creative',
+    supportsPhoto: true, columnCount: 1, description: 'Single column, roomy',
+  ),
 ];
 
 const cvTemplateLayoutIds = <String, String>{
@@ -195,9 +243,11 @@ const cvTemplateLayoutIds = <String, String>{
 };
 
 /// One entry per real design. Alias ids stay valid for saved CVs.
-final cvPickerTemplates = cvTemplateOptions
-    .where((template) => !cvTemplateLayoutIds.containsKey(template.id))
-    .toList(growable: false);
+final cvPickerTemplates = [
+  ...cvTemplateOptions.where((t) => t.id.startsWith('studio_')),
+  ...cvTemplateOptions.where((t) =>
+  !t.id.startsWith('studio_') && !cvTemplateLayoutIds.containsKey(t.id)),
+];
 
 String cvTemplateLayoutId(String templateId) {
   final layoutId = cvTemplateLayoutIds[templateId] ?? templateId;
