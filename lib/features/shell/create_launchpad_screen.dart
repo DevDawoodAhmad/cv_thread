@@ -8,6 +8,7 @@ import '../resumes_list/presentation/resumes_providers.dart';
 import '../templates/template_catalog.dart';
 import '../templates/widgets/template_catalog_card.dart';
 
+/// The Templates tab: pick a colour, tap a design, name the CV.
 class CreateLaunchpadScreen extends ConsumerStatefulWidget {
   const CreateLaunchpadScreen({required this.onResumeCreated, super.key});
 
@@ -18,214 +19,176 @@ class CreateLaunchpadScreen extends ConsumerStatefulWidget {
       _CreateLaunchpadScreenState();
 }
 
-class _CreateLaunchpadScreenState extends ConsumerState<CreateLaunchpadScreen> {
-  final TextEditingController _titleController = TextEditingController();
-  final FocusNode _titleFocus = FocusNode();
-  String? _titleError;
-  String _selectedTemplateId = 'modern';
+const _accents = {
+  'Teal': '#0E9488',
+  'Mustard': '#C99700',
+  'Navy': '#1E3A5F',
+  'Coral': '#E05A47',
+  'Slate': '#374151',
+  'Forest': '#1F4D3A',
+};
 
-  @override
-  void dispose() {
-    _titleController.dispose();
-    _titleFocus.dispose();
-    super.dispose();
-  }
+Color _color(String hex) =>
+    Color(0xFF000000 | int.parse(hex.substring(1), radix: 16));
+
+class _CreateLaunchpadScreenState extends ConsumerState<CreateLaunchpadScreen> {
+  String _accent = _accents.values.first;
+  bool _creating = false;
 
   @override
   Widget build(BuildContext context) {
-    final savedResumes =
-        ref.watch(resumesListProvider).asData?.value ?? const <Resume>[];
-
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(AppTheme.horizontalScreenInset),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Create',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                color: AppColors.primaryText,
-                fontWeight: FontWeight.w700,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+              child: Text(
+                'Templates',
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  color: AppColors.primaryText,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              'Start with a name. Your CV stays saved on this device.',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: AppColors.secondaryText),
-            ),
-            const SizedBox(height: 32),
-            Text(
-              'Choose a template first',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                color: AppColors.primaryText,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 10),
-            GridView.builder(
-              key: const ValueKey('create_template_gallery'),
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                childAspectRatio: 0.78,
-              ),
-              itemCount: cvPickerTemplates.length,
-              itemBuilder: (context, index) {
-                final template = cvPickerTemplates[index];
-                return TemplateCatalogCard(
-                  template: template,
-                  accentColor: AppColors.primary,
-                  selected: template.id == _selectedTemplateId,
-                  onTap: () =>
-                      setState(() => _selectedTemplateId = template.id),
-                );
-              },
-            ),
-            const SizedBox(height: 24),
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: AppColors.raisedSurface,
-                borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
                 children: [
-                  const Icon(
-                    Icons.description_outlined,
-                    color: AppColors.primary,
-                    size: 32,
-                  ),
-                  const SizedBox(height: 18),
-                  Text(
-                    'Give your next CV a name',
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: AppColors.primaryText,
-                      fontWeight: FontWeight.w600,
+                  for (final accent in _accents.entries)
+                    IconButton(
+                      tooltip: accent.key,
+                      onPressed: () => setState(() => _accent = accent.value),
+                      icon: CircleAvatar(
+                        radius: 15,
+                        backgroundColor: _color(accent.value),
+                        child: _accent == accent.value
+                            ? const Icon(
+                          Icons.check,
+                          size: 18,
+                          color: Colors.white,
+                        )
+                            : null,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    key: const ValueKey('create_title_field'),
-                    controller: _titleController,
-                    focusNode: _titleFocus,
-                    // Keeps the button in view when the field is focused.
-                    scrollPadding: const EdgeInsets.all(96),
-                    textCapitalization: TextCapitalization.words,
-                    decoration: InputDecoration(
-                      hintText: 'e.g. Product Designer',
-                      labelText: 'Resume title',
-                      errorText: _titleError,
-                    ),
-                    onChanged: (_) => setState(() => _titleError = null),
-                  ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      key: const ValueKey('create_resume_button'),
-                      onPressed: _creating ? null : _createResume,
-                      icon: const Icon(Icons.arrow_forward_rounded),
-                      label: const Text('Create and open Editor'),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: TextButton.icon(
-                      onPressed: savedResumes.isEmpty
-                          ? null
-                          : () => widget.onResumeCreated(savedResumes.first),
-                      icon: const Icon(Icons.folder_open_outlined),
-                      label: const Text('Open a saved CV'),
-                    ),
-                  ),
                 ],
               ),
             ),
-            const SizedBox(height: 20),
-            const _DefaultSectionsNote(),
+            Expanded(
+              child: GridView.builder(
+                key: const ValueKey('create_template_gallery'),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  childAspectRatio: 0.7,
+                ),
+                itemCount: cvPickerTemplates.length,
+                itemBuilder: (context, index) {
+                  final template = cvPickerTemplates[index];
+                  return TemplateCatalogCard(
+                    template: template,
+                    accentColor: _color(_accent),
+                    selected: false,
+                    onTap: () => _create(template.id),
+                  );
+                },
+              ),
+            ),
           ],
         ),
       ),
     );
   }
 
-  bool _creating = false;
-
-  Future<void> _createResume() async {
+  Future<void> _create(String templateId) async {
     if (_creating) return;
-    setState(() => _creating = true);
+    _creating = true;
     try {
-      await _runCreateResume();
+      final title = await showDialog<String>(
+        context: context,
+        builder: (_) => const _NameDialog(),
+      );
+      if (title == null || !mounted) return;
+      final resume = await ref
+          .read(resumesListProvider.notifier)
+          .createResumeAndReturn(
+        title,
+        templateId: templateId,
+        accentColor: _accent,
+      );
+      if (!mounted) return;
+      if (resume == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not create resume.')),
+        );
+        return;
+      }
+      widget.onResumeCreated(resume);
     } finally {
-      if (mounted) setState(() => _creating = false);
+      _creating = false;
     }
-  }
-
-  Future<void> _runCreateResume() async {
-    final title = _titleController.text.trim();
-    if (title.isEmpty) {
-      setState(() => _titleError = 'Type a title here to continue.');
-      _titleFocus.requestFocus();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter a title for your resume first.')),
-      );
-      return;
-    }
-
-    final resume = await ref
-        .read(resumesListProvider.notifier)
-        .createResumeAndReturn(title, templateId: _selectedTemplateId);
-    if (!mounted) {
-      return;
-    }
-    if (resume == null) {
-      final error = ref.read(resumesListProvider).error;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            error == null
-                ? 'Could not create resume.'
-                : 'Could not create resume: $error',
-          ),
-        ),
-      );
-      return;
-    }
-    widget.onResumeCreated(resume);
   }
 }
 
-class _DefaultSectionsNote extends StatelessWidget {
-  const _DefaultSectionsNote();
+class _NameDialog extends StatefulWidget {
+  const _NameDialog();
+
+  @override
+  State<_NameDialog> createState() => _NameDialogState();
+}
+
+class _NameDialogState extends State<_NameDialog> {
+  final _controller = TextEditingController();
+  bool _done = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final title = _controller.text.trim();
+    if (title.isEmpty || _done) return;
+    _done = true;
+    Navigator.of(context).pop(title);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
+    return AlertDialog(
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppTheme.cardRadius),
       ),
-      child: const Row(
-        children: [
-          Icon(Icons.check_circle_outline, color: AppColors.primary),
-          SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'Your CV includes Personal, Education, Experience, Skills, and Extras.',
-              style: TextStyle(color: AppColors.secondaryText),
-            ),
-          ),
-        ],
+      title: const Text('Name your CV'),
+      content: TextField(
+        key: const ValueKey('create_title_field'),
+        controller: _controller,
+        autofocus: true,
+        textCapitalization: TextCapitalization.words,
+        decoration: const InputDecoration(
+          labelText: 'Resume title',
+          hintText: 'e.g. Product Designer',
+        ),
+        onChanged: (_) => setState(() {}),
+        onSubmitted: (_) => _submit(),
       ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          key: const ValueKey('create_resume_button'),
+          onPressed: _controller.text.trim().isEmpty ? null : _submit,
+          child: const Text('Create'),
+        ),
+      ],
     );
   }
 }

@@ -207,7 +207,7 @@ class _UserDetailsEditorScreenState
         entryTitleLabel: 'Title',
         entrySubtitleLabel: 'Details',
         showBullets: true,
-        showSmartPhrases: true,
+        showSmartPhrases: false,
       );
     }
     return switch (_currentStep) {
@@ -231,7 +231,7 @@ class _UserDetailsEditorScreenState
         entrySubtitleLabel: 'Company',
         showBullets: true,
         showCurrentToggle: true,
-        showSmartPhrases: true,
+        showSmartPhrases: false,
       ),
       3 => _buildSkillsStep(data),
       _ => _buildEntryStep(
@@ -1207,7 +1207,10 @@ class _EditorStepperState extends State<_EditorStepper> {
           mainAxisSize: MainAxisSize.min,
           children: [
             for (var i = 0; i < count; i++)
-              SizedBox(width: slot, child: Center(child: _step(i))),
+              SizedBox(
+                width: slot,
+                child: Center(child: _step(i)),
+              ),
           ],
         );
         return share < _minSlot
@@ -1912,9 +1915,7 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
           labelText: label,
           hintText: hint,
           errorText: field == 'endDate' ? _dateOrderError : null,
-          helperText: field == 'endDate'
-              ? _dateOrderInfo
-              : null,
+          helperText: field == 'endDate' ? _dateOrderInfo : null,
           suffixIcon: isDate
               ? const Icon(Icons.calendar_today_outlined, size: 18)
               : null,

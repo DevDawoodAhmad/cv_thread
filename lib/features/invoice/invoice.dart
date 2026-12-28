@@ -4,7 +4,10 @@ import '../../data/daos/app_preferences_dao.dart';
 import '../../data/local/app_database.dart';
 
 class InvoiceItem {
-  const InvoiceItem(this.description, this.quantity, this.price);
+  const InvoiceItem(this.description, this.quantity, this.price, [this.made]);
+
+  /// Manufacturing date, for products. Optional.
+  final DateTime? made;
 
   final String description;
   final double quantity;
@@ -70,7 +73,12 @@ class Invoice {
     'currency': currency,
     'items': [
       for (final item in items)
-        {'d': item.description, 'q': item.quantity, 'p': item.price},
+        {
+          'd': item.description,
+          'q': item.quantity,
+          'p': item.price,
+          if (item.made != null) 'm': item.made!.toIso8601String(),
+        },
     ],
     'discount': discount,
     'tax': taxPercent,
@@ -92,6 +100,7 @@ class Invoice {
           item['d'] as String,
           (item['q'] as num).toDouble(),
           (item['p'] as num).toDouble(),
+          DateTime.tryParse(item['m'] as String? ?? ''),
         ),
     ],
     discount: (json['discount'] as num).toDouble(),

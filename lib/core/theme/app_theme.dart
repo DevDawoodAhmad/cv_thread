@@ -8,7 +8,12 @@ abstract final class AppTheme {
   static const double rowPadding = 16;
   static const double cardRadius = 14;
   static const double buttonRadius = 999;
-  static const Color _inputBorder = Color(0x662D403D);
+
+  static OutlineInputBorder _border(Color color, [double width = 1]) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(cardRadius),
+        borderSide: BorderSide(color: color, width: width),
+      );
 
   static final ThemeData dark = ThemeData(
     useMaterial3: true,
@@ -20,39 +25,39 @@ abstract final class AppTheme {
       onSecondary: AppColors.background,
       surface: AppColors.surface,
       onSurface: AppColors.primaryText,
-      error: AppColors.aiAccent,
+      error: AppColors.error,
       onError: AppColors.background,
+      outline: AppColors.outline,
     ),
     scaffoldBackgroundColor: AppColors.background,
     fontFamily: CvTypography.defaultBodyFamily,
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: AppColors.raisedSurface,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(cardRadius),
-        borderSide: const BorderSide(color: _inputBorder),
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+      border: _border(AppColors.outline),
+      enabledBorder: _border(AppColors.outline),
+      disabledBorder: _border(AppColors.outline),
+      focusedBorder: _border(AppColors.primary, 1.6),
+      errorBorder: _border(AppColors.error),
+      focusedErrorBorder: _border(AppColors.error, 1.6),
+      hintStyle: const TextStyle(color: AppColors.hintText, fontSize: 13),
+      labelStyle: const TextStyle(color: AppColors.secondaryText, fontSize: 14),
+      floatingLabelStyle: const TextStyle(
+        color: AppColors.primary,
+        fontWeight: FontWeight.w600,
       ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(cardRadius),
-        borderSide: const BorderSide(color: _inputBorder),
-      ),
-      disabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(cardRadius),
-        borderSide: const BorderSide(color: _inputBorder),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(cardRadius),
-        borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(cardRadius),
-        borderSide: const BorderSide(color: AppColors.aiAccent, width: 2),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(cardRadius),
-        borderSide: const BorderSide(color: AppColors.aiAccent, width: 2),
-      ),
-      hintStyle: const TextStyle(color: AppColors.secondaryText),
+      helperStyle: const TextStyle(color: AppColors.hintText, fontSize: 12),
+      errorStyle: const TextStyle(color: AppColors.error, fontSize: 12),
+
+      errorMaxLines: 2,
+      prefixIconColor: AppColors.hintText,
+      suffixIconColor: AppColors.hintText,
+    ),
+    textSelectionTheme: const TextSelectionThemeData(
+      cursorColor: AppColors.primary,
+      selectionHandleColor: AppColors.primary,
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(

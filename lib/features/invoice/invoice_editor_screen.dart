@@ -19,7 +19,8 @@ class InvoiceEditorScreen extends StatefulWidget {
 
 class _ItemFields {
   _ItemFields([InvoiceItem? item])
-      : description = TextEditingController(text: item?.description),
+      : made = item?.made,
+        description = TextEditingController(text: item?.description),
         quantity = TextEditingController(text: _number(item?.quantity ?? 1)),
         price = TextEditingController(
           text: item == null ? '' : _number(item.price),
@@ -28,11 +29,13 @@ class _ItemFields {
   final TextEditingController description;
   final TextEditingController quantity;
   final TextEditingController price;
+  DateTime? made;
 
   InvoiceItem get item => InvoiceItem(
     description.text.trim(),
     _parse(quantity.text),
     _parse(price.text),
+    made,
   );
 
   void dispose() {
@@ -215,10 +218,6 @@ class _InvoiceEditorScreenState extends State<InvoiceEditorScreen> {
         int lines = 1,
         bool numeric = false,
       }) {
-    OutlineInputBorder border(Color color) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: BorderSide(color: color, width: 1.4),
-    );
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: TextField(
@@ -235,11 +234,6 @@ class _InvoiceEditorScreenState extends State<InvoiceEditorScreen> {
           hintText: hint,
           alignLabelWithHint: true,
           prefixIcon: icon == null ? null : Icon(icon, size: 20),
-          filled: true,
-          fillColor: AppColors.raisedSurface,
-          enabledBorder: border(Colors.transparent),
-          focusedBorder: border(AppColors.primary),
-          border: border(Colors.transparent),
         ),
       ),
     );
@@ -343,6 +337,28 @@ class _InvoiceEditorScreenState extends State<InvoiceEditorScreen> {
             ],
           ),
           _field('Description', item.description),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              icon: const Icon(Icons.event_outlined, size: 18),
+              label: Text(
+                item.made == null
+                    ? 'Manufacturing date (optional)'
+                    : 'MFG: ${formatDate(item.made!)}',
+              ),
+              onPressed: () async {
+                final picked = await showDatePicker(
+                  context: context,
+                  initialDate: item.made ?? DateTime.now(),
+                  firstDate: DateTime(2000),
+                  lastDate: DateTime.now(),
+                );
+                if (picked != null && mounted) {
+                  setState(() => item.made = picked);
+                }
+              },
+            ),
+          ),
           Row(
             children: [
               Expanded(child: _field('Qty', item.quantity, numeric: true)),

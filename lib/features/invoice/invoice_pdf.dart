@@ -17,6 +17,7 @@ Future<Uint8List> buildInvoicePdf(Invoice invoice) async {
   final document = pw.Document(
     theme: pw.ThemeData.withFont(base: regular, bold: bold),
   );
+  final dated = invoice.items.any((item) => item.made != null);
   final strong = pw.TextStyle(font: bold);
 
   pw.Widget total(String label, double value, {bool large = false}) =>
@@ -82,7 +83,9 @@ Future<Uint8List> buildInvoicePdf(Invoice invoice) async {
           data: [
             for (final item in invoice.items)
               [
-                item.description,
+                dated && item.made != null
+                    ? '${item.description}\nMFG: ${formatDate(item.made!)}'
+                    : item.description,
                 item.quantity.toString().replaceAll(RegExp(r'\.0$'), ''),
                 item.price.toStringAsFixed(2),
                 item.total.toStringAsFixed(2),

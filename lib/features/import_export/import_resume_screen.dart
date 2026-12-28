@@ -40,44 +40,16 @@ class _ImportResumeScreenState extends ConsumerState<ImportResumeScreen> {
         child: ListView(
           padding: const EdgeInsets.all(AppTheme.horizontalScreenInset),
           children: [
-            Text(
-              'Paste a Skill Studio JSON backup or plain-text resume.',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: AppColors.primaryText,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 8),
             const Text(
-              'Import runs on this device. JSON backups can include JPG/PNG profile photos.',
+              'Choose a .json backup that you exported from this app.',
               style: TextStyle(color: AppColors.secondaryText, height: 1.4),
             ),
             const SizedBox(height: 16),
-            OutlinedButton.icon(
+            FilledButton.icon(
               key: const ValueKey('resume_import_pick_file'),
               onPressed: _isImporting ? null : _pickFile,
               icon: const Icon(Icons.folder_open_outlined),
-              label: const Text('Choose a .json or .txt file'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              key: const ValueKey('resume_import_input'),
-              controller: _inputController,
-              minLines: 8,
-              maxLines: 14,
-              keyboardType: TextInputType.multiline,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Resume JSON or text',
-                hintText:
-                'Name: Alex Doe\n\nExperience\nMobile Engineer | Example Co\n- Built offline-first apps',
-                alignLabelWithHint: true,
-              ),
-              onChanged: (_) {
-                if (_error != null) {
-                  setState(() => _error = null);
-                }
-              },
+              label: Text(_isImporting ? 'Importing…' : 'Choose JSON file'),
             ),
             if (_error != null) ...[
               const SizedBox(height: 12),
@@ -94,22 +66,6 @@ class _ImportResumeScreenState extends ConsumerState<ImportResumeScreen> {
                 ),
               ),
             ],
-            const SizedBox(height: 18),
-            FilledButton.icon(
-              key: const ValueKey('resume_import_action'),
-              onPressed: _isImporting ? null : _import,
-              icon: _isImporting
-                  ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: AppColors.background,
-                ),
-              )
-                  : const Icon(Icons.download_outlined),
-              label: Text(_isImporting ? 'Importing…' : 'Import as new draft'),
-            ),
           ],
         ),
       ),
@@ -124,14 +80,15 @@ class _ImportResumeScreenState extends ConsumerState<ImportResumeScreen> {
       if (file == null) {
         return;
       }
-      final text = await file.readAsString();
-      if (mounted) {
-        setState(() {
-          _inputController.text = text;
-          _error = null;
-        });
-        if (text.trimLeft().startsWith('{')) await _import();
+      // Android may still list other files, so they are rejected here.
+      final text = (await file.readAsString()).trim();
+      if (!mounted) return;
+      if (!text.startsWith('{')) {
+        setState(() => _error = 'Please choose a .json backup file.');
+        return;
       }
+      _inputController.text = text;
+      await _import();
     } catch (error) {
       if (mounted) {
         setState(() => _error = 'Could not read that file: $error');

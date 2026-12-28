@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../export/cover_letter_builder_screen.dart';
+import '../invoice/invoice_list_screen.dart';
+import 'other_collections.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/models/resume.dart';
 import '../editor/user_details_editor_screen.dart';
@@ -11,10 +14,16 @@ import '../templates/widgets/template_gallery_picker.dart';
 import 'presentation/resumes_providers.dart';
 
 class ResumesHomeScreen extends ConsumerStatefulWidget {
+  /// False shows the Home actions, true shows the Collections tab.
+  final bool showCollections;
+  final bool active;
+
   final Key? createKey;
   final Key? importKey;
 
   const ResumesHomeScreen({
+    this.showCollections = false,
+    this.active = true,
     this.onOpenProfile,
     this.onOpenTools,
     this.createKey,
@@ -53,64 +62,66 @@ class _ResumesHomeScreenState extends ConsumerState<ResumesHomeScreen> {
             100,
           ),
           children: [
-            _HomeHeader(onOpenProfile: widget.onOpenProfile),
-            const SizedBox(height: 22),
-            KeyedSubtree(
-              key: widget.createKey,
-              child: _CreateHeroCard(onCreate: _createResume),
-            ),
-            const SizedBox(height: 12),
-            KeyedSubtree(
-              key: widget.importKey,
-              child: OutlinedButton.icon(
-                key: const ValueKey('import_resume_action'),
-                onPressed: _importResume,
-                icon: const Icon(Icons.file_upload_outlined),
-                label: const Text('Import a resume'),
+            if (!widget.showCollections) ...[
+              const _HomeHeader(),
+              const SizedBox(height: 22),
+              KeyedSubtree(
+                key: widget.createKey,
+                child: _CreateHeroCard(onCreate: _createResume),
               ),
-            ),
-            const SizedBox(height: 24),
-            _SectionHeading(
-              title: 'Smart tools',
-              actionLabel: 'See all',
-              onAction: widget.onOpenTools,
-            ),
-            const SizedBox(height: 12),
-            _SmartToolsRow(onOpenTools: widget.onOpenTools),
-            const SizedBox(height: 26),
-            _SectionHeading(
-              title: 'My Collections',
-              actionLabel: null,
-              onAction: null,
-            ),
-            const SizedBox(height: 12),
-            resumes.when(
-              loading: () => const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.all(Radius.circular(99)),
-                  child: LinearProgressIndicator(
-                    key: ValueKey('resume_list_loading'),
-                    minHeight: 3,
-                    color: AppColors.primary,
-                    backgroundColor: AppColors.raisedSurface,
-                  ),
+              const SizedBox(height: 12),
+              KeyedSubtree(
+                key: widget.importKey,
+                child: OutlinedButton.icon(
+                  key: const ValueKey('import_resume_action'),
+                  onPressed: _importResume,
+                  icon: const Icon(Icons.file_upload_outlined),
+                  label: const Text('Import a resume'),
                 ),
               ),
-              error: (error, stackTrace) => _LoadError(
-                message: error.toString(),
-                onRetry: () => ref.read(resumesListProvider.notifier).reload(),
+              const SizedBox(height: 20),
+              const _DocumentCards(),
+            ] else ...[
+              Text(
+                'Collections',
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  color: AppColors.primaryText,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-              data: (items) => items.isEmpty
-                  ? _EmptyState(onCreate: _createResume)
-                  : _ResumeList(
-                resumes: items,
-                onTap: _openEditor,
-                onRename: _renameResume,
-                onDuplicate: _duplicateResume,
-                onDelete: _confirmDelete,
+              const SizedBox(height: 16),
+              const _SectionHeading(title: 'CVs'),
+              const SizedBox(height: 12),
+              resumes.when(
+                loading: () => const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.all(Radius.circular(99)),
+                    child: LinearProgressIndicator(
+                      key: ValueKey('resume_list_loading'),
+                      minHeight: 3,
+                      color: AppColors.primary,
+                      backgroundColor: AppColors.raisedSurface,
+                    ),
+                  ),
+                ),
+                error: (error, stackTrace) => _LoadError(
+                  message: error.toString(),
+                  onRetry: () =>
+                      ref.read(resumesListProvider.notifier).reload(),
+                ),
+                data: (items) => items.isEmpty
+                    ? _EmptyState(onCreate: _createResume)
+                    : _ResumeList(
+                  resumes: items,
+                  onTap: _openEditor,
+                  onRename: _renameResume,
+                  onDuplicate: _duplicateResume,
+                  onDelete: _confirmDelete,
+                ),
               ),
-            ),
+              OtherCollections(active: widget.active),
+            ],
           ],
         ),
       ),
@@ -296,45 +307,57 @@ class _ResumesHomeScreenState extends ConsumerState<ResumesHomeScreen> {
   }
 }
 
-class _HomeHeader extends StatelessWidget {
-  const _HomeHeader({required this.onOpenProfile});
+class _HomeHeader extends StatefulWidget {
+  const _HomeHeader();
 
-  final VoidCallback? onOpenProfile;
+  @override
+  State<_HomeHeader> createState() => _HomeHeaderState();
+}
+
+class _HomeHeaderState extends State<_HomeHeader> {
+  /// Refreshes the greeting when the user returns to the app.
+  late final AppLifecycleListener _lifecycle = AppLifecycleListener(
+    onResume: () => setState(() {}),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle;
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  /// Uses the phone's clock, so it follows the local time zone.
+  String get _greeting {
+    final hour = DateTime.now().hour;
+    if (hour >= 5 && hour < 12) return 'Good morning';
+    if (hour >= 12 && hour < 17) return 'Good afternoon';
+    return 'Good evening';
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Good evening',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  color: AppColors.primaryText,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Ready to shape your next opportunity?',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: AppColors.secondaryText),
-              ),
-            ],
+        Text(
+          _greeting,
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+            color: AppColors.primaryText,
+            fontWeight: FontWeight.w700,
           ),
         ),
-        IconButton(
-          tooltip: 'Profile',
-          onPressed: onOpenProfile,
-          style: IconButton.styleFrom(
-            backgroundColor: AppColors.raisedSurface,
-            foregroundColor: AppColors.primary,
-            fixedSize: const Size(48, 48),
-          ),
-          icon: const Icon(Icons.person_outline_rounded),
+        const SizedBox(height: 4),
+        Text(
+          'Ready to shape your next opportunity?',
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: AppColors.secondaryText),
         ),
       ],
     );
@@ -385,130 +408,12 @@ class _CreateHeroCard extends StatelessWidget {
                 width: 46,
                 height: 46,
                 decoration: const BoxDecoration(
-                  color: AppColors.primary,
+                  color: AppColors.aiAccent,
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
                   Icons.arrow_forward_rounded,
                   color: AppColors.background,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SectionHeading extends StatelessWidget {
-  const _SectionHeading({
-    required this.title,
-    required this.actionLabel,
-    required this.onAction,
-  });
-
-  final String title;
-  final String? actionLabel;
-  final VoidCallback? onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            title,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: AppColors.primaryText,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        if (actionLabel != null)
-          TextButton(onPressed: onAction, child: Text(actionLabel!)),
-      ],
-    );
-  }
-}
-
-class _SmartToolsRow extends StatelessWidget {
-  const _SmartToolsRow({required this.onOpenTools});
-
-  final VoidCallback? onOpenTools;
-
-  @override
-  Widget build(BuildContext context) {
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: _SmartToolCard(
-              key: const ValueKey('home_smart_phrase_card'),
-              icon: Icons.format_quote_rounded,
-              label: 'Smart Phrase Bank',
-              onTap: onOpenTools,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: _SmartToolCard(
-              key: const ValueKey('home_ats_checker_card'),
-              icon: Icons.fact_check_outlined,
-              label: 'Cover Letter / ATS Checker',
-              onTap: onOpenTools,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SmartToolCard extends StatelessWidget {
-  const _SmartToolCard({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    super.key,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.raisedSurface,
-      borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.max,
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: const Color(0x33FF7A66),
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: Icon(icon, color: AppColors.aiAccent, size: 21),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                label,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: AppColors.primaryText,
-                  fontWeight: FontWeight.w600,
                 ),
               ),
             ],
@@ -847,4 +752,112 @@ String _formatUpdatedAt(String value) {
   final period = local.hour < 12 ? 'AM' : 'PM';
   return 'Updated ${months[local.month - 1]} ${local.day}, '
       '${local.year} at $hour:$minute $period';
+}
+
+class _SectionHeading extends StatelessWidget {
+  const _SectionHeading({required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    title,
+    style: const TextStyle(
+      color: AppColors.aiAccent,
+      fontSize: 16,
+      fontWeight: FontWeight.w700,
+    ),
+  );
+}
+
+class _DocumentCards extends StatelessWidget {
+  const _DocumentCards();
+
+  Widget _card(
+      BuildContext context,
+      String keyName,
+      IconData icon,
+      Color color,
+      String title,
+      String subtitle,
+      Widget Function() screen,
+      ) {
+    return Expanded(
+      child: Material(
+        color: color.withValues(alpha: 0.14),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: color.withValues(alpha: 0.55)),
+        ),
+        child: InkWell(
+          key: ValueKey(keyName),
+          borderRadius: BorderRadius.circular(20),
+          onTap: () => Navigator.of(
+            context,
+          ).push<void>(MaterialPageRoute(builder: (_) => screen())),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CircleAvatar(
+                  backgroundColor: color,
+                  child: Icon(icon, color: AppColors.background),
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: AppColors.primaryText,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    color: AppColors.secondaryText,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _card(
+            context,
+            'home_cover_letter_card',
+            Icons.mail_outline,
+            AppColors.primary,
+            'Cover letter',
+            'Write and export a PDF',
+                () => CoverLetterBuilderScreen(
+              draftKey: 'cover_letter_${DateTime.now().millisecondsSinceEpoch}',
+            ),
+          ),
+          const SizedBox(width: 12),
+          _card(
+            context,
+            'home_invoice_card',
+            Icons.receipt_long_outlined,
+            AppColors.aiAccent,
+            'Invoice',
+            'Bill clients and get paid',
+                () => const InvoiceListScreen(),
+          ),
+        ],
+      ),
+    );
+  }
 }
