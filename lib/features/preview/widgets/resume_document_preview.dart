@@ -11,8 +11,7 @@ import '../../export/services/resume_pdf_generator.dart';
 typedef ResumePageRenderer =
 Future<List<Uint8List>> Function(ResumeEditorData data, double textScale);
 
-/// Shows the pages of the exported PDF itself, so the preview cannot differ
-/// from the export.
+/// Renders the actual exported PDF, with swipe navigation between pages.
 class ResumeDocumentPreview extends StatefulWidget {
   ResumeDocumentPreview({
     required ResumeEditorData document,
@@ -25,7 +24,6 @@ class ResumeDocumentPreview extends StatefulWidget {
   final ResumeEditorData document;
   final double textScale;
 
-  /// Widget tests replace this because they have no PDF rasteriser.
   @visibleForTesting
   static ResumePageRenderer renderer = renderPdfPages;
 
@@ -45,14 +43,15 @@ class ResumeDocumentPreview extends StatefulWidget {
 }
 
 class _ResumeDocumentPreviewState extends State<ResumeDocumentPreview> {
-  /// Recently drawn pages, so going back to a template is instant.
   static final Map<String, List<Uint8List>> _cache = {};
   static const _cacheLimit = 8;
 
+  final PageController _pageController = PageController();
   bool _isRendering = false;
   List<Uint8List>? _pages;
   Object? _error;
   int _request = 0;
+  int _currentPage = 0;
 
   @override
   void initState() {
@@ -61,10 +60,17 @@ class _ResumeDocumentPreviewState extends State<ResumeDocumentPreview> {
   }
 
   @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  @override
   void didUpdateWidget(ResumeDocumentPreview oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.source, widget.source) ||
         oldWidget.textScale != widget.textScale) {
+      _currentPage = 0;
       _render();
     }
   }
@@ -74,12 +80,21 @@ class _ResumeDocumentPreviewState extends State<ResumeDocumentPreview> {
     final key = _cacheKey();
     final cached = _cache[key];
     if (cached != null) {
-      _pages = cached;
-      _error = null;
-      _isRendering = false;
+      setState(() {
+        _pages = cached;
+        _error = null;
+        _isRendering = false;
+        _currentPage = 0;
+      });
+      if (_pageController.hasClients) _pageController.jumpToPage(0);
       return;
     }
-    _isRendering = true;
+
+    setState(() {
+      _isRendering = true;
+      _error = null;
+    });
+
     try {
       final pages = await ResumeDocumentPreview.renderer(
         widget.document,
@@ -91,25 +106,23 @@ class _ResumeDocumentPreviewState extends State<ResumeDocumentPreview> {
           _cache.remove(_cache.keys.first);
         }
       }
-      // A newer change may have started while this one was rendering.
-      if (mounted && request == _request) {
-        setState(() {
-          _pages = pages;
-          _error = null;
-          _isRendering = false;
-        });
-      }
+      if (!mounted || request != _request) return;
+      setState(() {
+        _pages = pages;
+        _error = null;
+        _isRendering = false;
+        _currentPage = 0;
+      });
+      if (_pageController.hasClients) _pageController.jumpToPage(0);
     } catch (error) {
-      if (mounted && request == _request) {
-        setState(() {
-          _error = error;
-          _isRendering = false;
-        });
-      }
+      if (!mounted || request != _request) return;
+      setState(() {
+        _error = error;
+        _isRendering = false;
+      });
     }
   }
 
-  /// Everything that changes what the pages look like.
   String _cacheKey() {
     final resume = widget.document.resume;
     return jsonEncode([
@@ -146,10 +159,20 @@ class _ResumeDocumentPreviewState extends State<ResumeDocumentPreview> {
         if (_error != null)
           Padding(
             padding: const EdgeInsets.all(16),
-            child: Text(
-              'Could not draw the preview: $_error',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.secondaryText),
+            child: Column(
+              children: [
+                Text(
+                  'Could not draw the preview: $_error',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AppColors.secondaryText),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: _render,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Try again'),
+                ),
+              ],
             ),
           )
         else if (pages == null)
@@ -160,37 +183,70 @@ class _ResumeDocumentPreviewState extends State<ResumeDocumentPreview> {
               child: Center(child: CircularProgressIndicator()),
             ),
           )
-        else
-          for (var index = 0; index < pages.length; index++) ...[
-            DecoratedBox(
-              decoration: const BoxDecoration(
-                color: AppColors.resumePage,
-                boxShadow: [
-                  BoxShadow(color: Color(0x26000000), blurRadius: 12),
-                ],
-              ),
-              child: AspectRatio(
-                aspectRatio: 210 / 297,
-                child: InteractiveViewer(
-                  maxScale: 4,
-                  child: Image.memory(
-                    pages[index],
-                    fit: BoxFit.contain,
-                    gaplessPlayback: true,
+        else ...[
+            AspectRatio(
+              aspectRatio: 210 / 297,
+              child: PageView.builder(
+                key: const ValueKey('resume_page_swiper'),
+                controller: _pageController,
+                itemCount: pages.length,
+                onPageChanged: (index) => setState(() => _currentPage = index),
+                itemBuilder: (context, index) => DecoratedBox(
+                  decoration: const BoxDecoration(
+                    color: AppColors.resumePage,
+                    boxShadow: [
+                      BoxShadow(color: Color(0x26000000), blurRadius: 12),
+                    ],
+                  ),
+                  child: InteractiveViewer(
+                    maxScale: 4,
+                    child: Image.memory(
+                      pages[index],
+                      fit: BoxFit.contain,
+                      gaplessPlayback: true,
+                    ),
                   ),
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Text(
-                'Page ${index + 1} of ${pages.length}',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: AppColors.secondaryText,
-                  fontSize: 12,
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconButton(
+                  tooltip: 'Previous page',
+                  onPressed: _currentPage == 0
+                      ? null
+                      : () => _pageController.previousPage(
+                    duration: const Duration(milliseconds: 260),
+                    curve: Curves.easeOutCubic,
+                  ),
+                  icon: const Icon(Icons.chevron_left_rounded),
                 ),
-              ),
+                Text(
+                  'Page ${_currentPage + 1} of ${pages.length}',
+                  style: const TextStyle(
+                    color: AppColors.secondaryText,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Next page',
+                  onPressed: _currentPage >= pages.length - 1
+                      ? null
+                      : () => _pageController.nextPage(
+                    duration: const Duration(milliseconds: 260),
+                    curve: Curves.easeOutCubic,
+                  ),
+                  icon: const Icon(Icons.chevron_right_rounded),
+                ),
+              ],
+            ),
+            const Text(
+              'Swipe left or right to browse pages',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.hintText, fontSize: 11),
             ),
           ],
       ],

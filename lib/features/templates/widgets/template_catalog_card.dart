@@ -21,19 +21,22 @@ class TemplateCatalogCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final borderColor = selected ? AppColors.primary : AppColors.surface;
     return Material(
-      color: AppColors.surface,
+      color: accentColor.withValues(alpha: 0.13),
       borderRadius: BorderRadius.circular(AppTheme.cardRadius),
       child: InkWell(
         key: ValueKey('template-card-${template.id}'),
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-        child: Container(
-          padding: const EdgeInsets.all(8),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-            border: Border.all(color: borderColor, width: selected ? 2 : 1),
+            border: Border.all(
+              color: selected ? accentColor : AppColors.outline,
+              width: selected ? 2 : 1,
+            ),
           ),
           child: Column(
             children: [
@@ -44,20 +47,20 @@ class TemplateCatalogCard extends StatelessWidget {
                     child: TemplateMiniature(
                       templateId: template.id,
                       accentColor: accentColor,
-                      width: 66,
-                      height: 85,
+                      width: 82,
+                      height: 106,
                     ),
                   ),
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 8),
               Text(
                 template.label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
                   color: AppColors.primaryText,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ],

@@ -5,7 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../editor/presentation/editor_providers.dart';
 import '../preview/resume_preview_screen.dart';
 import 'template_catalog.dart';
-import 'widgets/template_catalog_card.dart';
+import 'widgets/template_miniature.dart';
 
 class TemplateSelectionScreen extends ConsumerStatefulWidget {
   const TemplateSelectionScreen({required this.resumeId, super.key});
@@ -22,21 +22,40 @@ class _TemplateSelectionScreenState
   String _activeFilter = 'All';
   String? _selectedTemplateId;
   bool _isSaving = false;
+  late final PageController _pageController = PageController(
+    viewportFraction: 0.78,
+  );
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  Color _templateAccent(CvTemplateOption template) {
+    return switch (template.category) {
+      'Modern' => AppColors.templateBlue,
+      'Minimal' => AppColors.templateIndigo,
+      'Classic' => AppColors.templateAmber,
+      'Executive' => AppColors.templateEmerald,
+      'Creative' => AppColors.templatePlum,
+      _ => AppColors.primary,
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
     final editor = ref.watch(resumeEditorProvider(widget.resumeId));
     final savedTemplateId = editor.asData?.value.resume.templateId;
-    final selectedTemplateId =
-        _selectedTemplateId ??
-            (cvTemplateOptionForId(savedTemplateId ?? '') != null
-                ? cvTemplateLayoutId(savedTemplateId!)
-                : 'modern');
+    final selectedTemplateId = _selectedTemplateId ??
+        (cvTemplateOptionForId(savedTemplateId ?? '') != null
+            ? cvTemplateLayoutId(savedTemplateId!)
+            : 'modern');
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Choose your look'),
+        title: const Text('Choose a template'),
         backgroundColor: AppColors.background,
         surfaceTintColor: Colors.transparent,
       ),
@@ -51,135 +70,254 @@ class _TemplateSelectionScreenState
         ),
         data: (data) {
           final templates = cvPickerTemplates
-              .where(
-                (template) =>
-            _activeFilter == 'All' ||
-                template.category == _activeFilter,
-          )
+              .where((template) =>
+          _activeFilter == 'All' ||
+              template.category == _activeFilter)
               .toList(growable: false);
+          final selectedIndex = templates.indexWhere(
+                (template) => template.id == selectedTemplateId,
+          );
+          final safeIndex = selectedIndex < 0 ? 0 : selectedIndex;
+
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted &&
+                _pageController.hasClients &&
+                _pageController.page?.round() != safeIndex) {
+              _pageController.jumpToPage(safeIndex);
+            }
+          });
 
           return Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: SizedBox(
-                  height: 42,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    children: [
-                      for (final filter in templateFilterCategories)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            key: ValueKey('template-filter-$filter'),
-                            label: Text(filter),
-                            selected: _activeFilter == filter,
-                            onSelected: (_) =>
-                                setState(() => _activeFilter = filter),
-                            selectedColor: AppColors.primary,
-                            backgroundColor: AppColors.raisedSurface,
-                            labelStyle: TextStyle(
-                              color: _activeFilter == filter
-                                  ? AppColors.background
-                                  : AppColors.secondaryText,
-                            ),
-                            side: BorderSide.none,
+              SizedBox(
+                height: 44,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  children: [
+                    for (final filter in templateFilterCategories)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          key: ValueKey('template-filter-$filter'),
+                          label: Text(filter),
+                          selected: _activeFilter == filter,
+                          onSelected: (_) {
+                            final filtered = cvPickerTemplates
+                                .where((template) =>
+                            filter == 'All' || template.category == filter)
+                                .toList(growable: false);
+                            setState(() {
+                              _activeFilter = filter;
+                              _selectedTemplateId = filtered.isEmpty
+                                  ? null
+                                  : filtered.first.id;
+                            });
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              if (mounted && _pageController.hasClients) {
+                                _pageController.jumpToPage(0);
+                              }
+                            });
+                          },
+                          selectedColor:
+                          AppColors.primary.withValues(alpha: 0.22),
+                          backgroundColor: AppColors.surface,
+                          labelStyle: TextStyle(
+                            color: _activeFilter == filter
+                                ? AppColors.primary
+                                : AppColors.secondaryText,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          side: BorderSide(
+                            color: _activeFilter == filter
+                                ? AppColors.primary
+                                : AppColors.outline,
                           ),
                         ),
-                    ],
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 2, 20, 0),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.check_circle_outline,
-                      color: AppColors.primary,
-                      size: 18,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'A4 page size · Recommended',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelMedium
-                            ?.copyWith(color: AppColors.secondaryText),
                       ),
-                    ),
                   ],
                 ),
               ),
+              const SizedBox(height: 8),
               Expanded(
-                child: GridView.builder(
-                  key: const ValueKey('template_grid'),
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 14,
-                    mainAxisSpacing: 14,
-                    childAspectRatio: 0.78,
-                  ),
+                child: PageView.builder(
+                  key: const ValueKey('template_swipe_carousel'),
+                  controller: _pageController,
                   itemCount: templates.length,
+                  onPageChanged: (index) {
+                    setState(() => _selectedTemplateId = templates[index].id);
+                  },
                   itemBuilder: (context, index) {
                     final template = templates[index];
-                    final isSelected = selectedTemplateId == template.id;
-                    return TemplateCatalogCard(
-                      template: template,
-                      accentColor: _parseAccentColor(data.resume.accentColor),
-                      selected: isSelected,
-                      onTap: () =>
-                          setState(() => _selectedTemplateId = template.id),
+                    final accent = _templateAccent(template);
+                    final selected = template.id == selectedTemplateId;
+                    return AnimatedScale(
+                      scale: selected ? 1 : 0.94,
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(5, 10, 5, 14),
+                        child: Material(
+                          color: accent.withValues(alpha: 0.13),
+                          borderRadius: BorderRadius.circular(26),
+                          child: InkWell(
+                            key: ValueKey('template-card-${template.id}'),
+                            borderRadius: BorderRadius.circular(26),
+                            onTap: () {
+                              setState(
+                                      () => _selectedTemplateId = template.id);
+                              _pageController.animateToPage(
+                                templates.indexOf(template),
+                                duration: const Duration(milliseconds: 280),
+                                curve: Curves.easeOutCubic,
+                              );
+                            },
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 220),
+                              padding:
+                              const EdgeInsets.fromLTRB(14, 14, 14, 12),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(26),
+                                border: Border.all(
+                                  color: selected
+                                      ? accent
+                                      : AppColors.outline,
+                                  width: selected ? 2 : 1,
+                                ),
+                              ),
+                              child: Column(
+                                children: [
+                                  Expanded(
+                                    child: Center(
+                                      child: TemplateMiniature(
+                                        templateId: template.id,
+                                        accentColor: accent,
+                                        width: 190,
+                                        height: 246,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    template.label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium
+                                        ?.copyWith(
+                                      color: AppColors.primaryText,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     );
                   },
+                ),
+              ),
+              Text(
+                'Swipe to explore ${templates.length} designs',
+                style: const TextStyle(
+                  color: AppColors.secondaryText,
+                  fontSize: 12,
+                ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 72,
+                child: ListView.separated(
+                  key: const ValueKey('template_thumbnail_rail'),
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  itemCount: templates.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 9),
+                  itemBuilder: (context, index) {
+                    final template = templates[index];
+                    final selected = template.id == selectedTemplateId;
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => _pageController.animateToPage(
+                        index,
+                        duration: const Duration(milliseconds: 260),
+                        curve: Curves.easeOutCubic,
+                      ),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        width: 54,
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: selected
+                                ? _templateAccent(template)
+                                : AppColors.outline,
+                            width: selected ? 2 : 1,
+                          ),
+                        ),
+                        child: TemplateMiniature(
+                          templateId: template.id,
+                          accentColor: _templateAccent(template),
+                          width: 46,
+                          height: 60,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      key: const ValueKey('use_template_button'),
+                      onPressed: _isSaving
+                          ? null
+                          : () => _useTemplate(selectedTemplateId),
+                      child: _isSaving
+                          ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.background,
+                        ),
+                      )
+                          : const Text('Use this template'),
+                    ),
+                  ),
                 ),
               ),
             ],
           );
         },
       ),
-      bottomNavigationBar: editor.asData == null
-          ? null
-          : SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-          child: SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              key: const ValueKey('use_template_button'),
-              onPressed: _isSaving
-                  ? null
-                  : () => _useTemplate(selectedTemplateId),
-              child: _isSaving
-                  ? const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: AppColors.background,
-                ),
-              )
-                  : const Text('Use this template'),
-            ),
-          ),
-        ),
-      ),
     );
   }
+
+  String _hexFor(Color color) =>
+      '#${color.toARGB32().toRadixString(16).substring(2).toUpperCase()}';
 
   Future<void> _useTemplate(String templateId) async {
     setState(() => _isSaving = true);
     try {
       await ref
           .read(resumeEditorProvider(widget.resumeId).notifier)
-          .updateResumeStyle(templateId: templateId);
+          .updateResumeStyle(
+        templateId: templateId,
+        accentColor: _hexFor(_templateAccent(
+          cvTemplateOptionForId(templateId) ?? cvPickerTemplates.first,
+        )),
+      );
       if (mounted) {
-        // Data entry is finished: drop those screens so Back from the
-        // preview goes to Home.
         await Navigator.of(context).pushAndRemoveUntil<void>(
           MaterialPageRoute(
             builder: (context) =>
@@ -195,9 +333,7 @@ class _TemplateSelectionScreenState
         );
       }
     } finally {
-      if (mounted) {
-        setState(() => _isSaving = false);
-      }
+      if (mounted) setState(() => _isSaving = false);
     }
   }
 }
@@ -228,12 +364,4 @@ class _TemplateError extends StatelessWidget {
       ),
     );
   }
-}
-
-Color _parseAccentColor(String value) {
-  final hex = value.startsWith('#') ? value.substring(1) : value;
-  if (!RegExp(r'^[0-9A-Fa-f]{6}$').hasMatch(hex)) {
-    return AppColors.primary;
-  }
-  return Color(int.parse('FF$hex', radix: 16));
 }

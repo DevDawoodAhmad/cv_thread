@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
 
+import '../../../core/theme/app_colors.dart';
 import '../services/pdf_rasterizer.dart';
 
 class CoverLetterPreviewScreen extends StatefulWidget {
@@ -29,9 +30,9 @@ class _CoverLetterPreviewScreenState extends State<CoverLetterPreviewScreen> {
       await action();
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Could not export: $error')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not export: $error')),
+        );
       }
     }
   }
@@ -65,53 +66,59 @@ class _CoverLetterPreviewScreenState extends State<CoverLetterPreviewScreen> {
           ),
         ],
       ),
-      body: FutureBuilder<List<Uint8List>>(
-        future: _pages,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Could not draw the preview. You can still share or '
-                          'print the PDF.\n\n${snapshot.error}',
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 16),
-                    FilledButton(
-                      onPressed: () => setState(() {
-                        _pages = rasterizePdf(widget.bytes);
-                      }),
-                      child: const Text('Retry'),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              for (final page in snapshot.data!)
-                Container(
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    boxShadow: [
-                      BoxShadow(color: Color(0x26000000), blurRadius: 12),
+      // SafeArea explicitly reserves the gesture / three-button navigation
+      // region. The final page and its actions remain reachable on Android.
+      body: SafeArea(
+        top: false,
+        bottom: true,
+        child: FutureBuilder<List<Uint8List>>(
+          future: _pages,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snapshot.hasError) {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Could not draw the preview. You can still share or '
+                            'print the PDF.\n\n${snapshot.error}',
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        onPressed: () => setState(() {
+                          _pages = rasterizePdf(widget.bytes);
+                        }),
+                        child: const Text('Retry'),
+                      ),
                     ],
                   ),
-                  child: Image.memory(page),
                 ),
-            ],
-          );
-        },
+              );
+            }
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+              children: [
+                for (final page in snapshot.data!)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 16),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      boxShadow: [
+                        BoxShadow(color: Color(0x26000000), blurRadius: 12),
+                      ],
+                    ),
+                    child: Image.memory(page),
+                  ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

@@ -6,7 +6,7 @@ import 'cv_typography.dart';
 abstract final class AppTheme {
   static const double horizontalScreenInset = 20;
   static const double rowPadding = 16;
-  static const double cardRadius = 14;
+  static const double cardRadius = 18;
   static const double buttonRadius = 999;
 
   static OutlineInputBorder _border(Color color, [double width = 1]) =>
@@ -15,22 +15,58 @@ abstract final class AppTheme {
         borderSide: BorderSide(color: color, width: width),
       );
 
+  static final ColorScheme _scheme = ColorScheme.fromSeed(
+    seedColor: AppColors.templateIndigo,
+    brightness: Brightness.dark,
+    surface: AppColors.surface,
+    primary: AppColors.primary,
+    secondary: AppColors.teal,
+    error: AppColors.error,
+  ).copyWith(
+    onPrimary: AppColors.background,
+    onSecondary: AppColors.background,
+    onSurface: AppColors.primaryText,
+    onError: AppColors.background,
+    surfaceContainerLowest: AppColors.background,
+    surfaceContainerLow: AppColors.surface,
+    surfaceContainer: AppColors.raisedSurface,
+    outline: AppColors.outline,
+  );
+
   static final ThemeData dark = ThemeData(
     useMaterial3: true,
     brightness: Brightness.dark,
-    colorScheme: const ColorScheme.dark(
-      primary: AppColors.primary,
-      onPrimary: AppColors.background,
-      secondary: AppColors.teal,
-      onSecondary: AppColors.background,
-      surface: AppColors.surface,
-      onSurface: AppColors.primaryText,
-      error: AppColors.error,
-      onError: AppColors.background,
-      outline: AppColors.outline,
-    ),
+    colorScheme: _scheme,
     scaffoldBackgroundColor: AppColors.background,
+    canvasColor: AppColors.background,
     fontFamily: CvTypography.defaultBodyFamily,
+    visualDensity: VisualDensity.standard,
+    splashFactory: InkSparkle.splashFactory,
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: ZoomPageTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.windows: ZoomPageTransitionsBuilder(),
+        TargetPlatform.linux: ZoomPageTransitionsBuilder(),
+      },
+    ),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: AppColors.background,
+      foregroundColor: AppColors.primaryText,
+      surfaceTintColor: Colors.transparent,
+      centerTitle: false,
+      elevation: 0,
+    ),
+    cardTheme: CardThemeData(
+      color: AppColors.surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(cardRadius),
+        side: const BorderSide(color: AppColors.outline),
+      ),
+    ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: AppColors.raisedSurface,
@@ -50,7 +86,6 @@ abstract final class AppTheme {
       ),
       helperStyle: const TextStyle(color: AppColors.hintText, fontSize: 12),
       errorStyle: const TextStyle(color: AppColors.error, fontSize: 12),
-
       errorMaxLines: 2,
       prefixIconColor: AppColors.hintText,
       suffixIconColor: AppColors.hintText,
@@ -68,6 +103,17 @@ abstract final class AppTheme {
           borderRadius: BorderRadius.circular(buttonRadius),
         ),
       ),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: AppColors.surface,
+      indicatorColor: AppColors.primary.withValues(alpha: 0.18),
+      labelTextStyle: WidgetStateProperty.resolveWith((states) {
+        final selected = states.contains(WidgetState.selected);
+        return TextStyle(
+          color: selected ? AppColors.primary : AppColors.secondaryText,
+          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+        );
+      }),
     ),
     snackBarTheme: const SnackBarThemeData(
       backgroundColor: AppColors.raisedSurface,
