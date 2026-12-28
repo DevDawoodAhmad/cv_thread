@@ -5,7 +5,6 @@ import '../../domain/models/resume.dart';
 import '../editor/user_details_editor_screen.dart';
 import '../profile/profile_screen.dart';
 import '../resumes_list/resumes_home_screen.dart';
-import '../smart_phrases/smart_tools_screen.dart';
 import '../tour/app_tour.dart';
 import 'create_launchpad_screen.dart';
 
@@ -85,12 +84,12 @@ class _MainShellScreenState extends State<MainShellScreen> {
     ),
     TourStep(
       'Start from a design',
-      'Choose a template first, then fill in your details.',
+      'Pick a colour and a design, then name your CV.',
           () => _navItem(1),
     ),
     TourStep(
-      'Smart tools',
-      'Ready-made phrases, a cover letter builder and an ATS check.',
+      'Your collections',
+      'All your CVs, invoices and cover letters in one place.',
           () => _navItem(2),
     ),
     TourStep(
@@ -139,14 +138,12 @@ class _MainShellScreenState extends State<MainShellScreen> {
             body: IndexedStack(
               index: _selectedIndex,
               children: [
-                ResumesHomeScreen(
-                  onOpenProfile: () => _selectTab(3),
-                  onOpenTools: () => _selectTab(2),
-                  createKey: _createKey,
-                  importKey: _importKey,
-                ),
+                ResumesHomeScreen(createKey: _createKey, importKey: _importKey),
                 CreateLaunchpadScreen(onResumeCreated: _openCreatedResume),
-                const SmartToolsScreen(),
+                ResumesHomeScreen(
+                  showCollections: true,
+                  active: _selectedIndex == 2,
+                ),
                 ProfileScreen(),
               ],
             ),
@@ -157,7 +154,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
                 selectedIndex: _selectedIndex,
                 onDestinationSelected: _selectTab,
                 backgroundColor: AppColors.surface,
-                indicatorColor: const Color(0x332DD4BF),
+                indicatorColor: const Color(0x40FFCE1B),
                 labelTextStyle: WidgetStateProperty.resolveWith(
                       (states) => TextStyle(
                     color: states.contains(WidgetState.selected)
@@ -182,25 +179,22 @@ class _MainShellScreenState extends State<MainShellScreen> {
                   ),
                   NavigationDestination(
                     icon: Icon(
-                      Icons.add_circle_outline,
+                      Icons.dashboard_customize_outlined,
                       color: AppColors.secondaryText,
                     ),
                     selectedIcon: Icon(
-                      Icons.add_circle,
+                      Icons.dashboard_customize,
                       color: AppColors.primary,
                     ),
-                    label: 'Create',
+                    label: 'Templates',
                   ),
                   NavigationDestination(
                     icon: Icon(
-                      Icons.auto_awesome_outlined,
+                      Icons.folder_outlined,
                       color: AppColors.secondaryText,
                     ),
-                    selectedIcon: Icon(
-                      Icons.auto_awesome,
-                      color: AppColors.primary,
-                    ),
-                    label: 'Tools',
+                    selectedIcon: Icon(Icons.folder, color: AppColors.primary),
+                    label: 'Collections',
                   ),
                   NavigationDestination(
                     icon: Icon(

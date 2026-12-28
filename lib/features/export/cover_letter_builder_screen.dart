@@ -14,6 +14,16 @@ import 'services/cover_letter_pdf_generator.dart';
 import 'widgets/cover_letter_preview_screen.dart';
 
 const _draftKey = 'cover_letter_draft';
+const _indexKey = 'cover_letter_keys';
+
+/// The preference keys of all saved cover letters.
+Future<List<String>> coverLetterKeys(AppPreferencesDao preferences) async {
+  final text = await preferences.getString(_indexKey);
+  return {
+    _draftKey,
+    if (text != null) ...(jsonDecode(text) as List<dynamic>).cast<String>(),
+  }.toList();
+}
 
 const _starters = {
   'Job application':
@@ -29,7 +39,10 @@ const _starters = {
 };
 
 class CoverLetterBuilderScreen extends ConsumerStatefulWidget {
-  const CoverLetterBuilderScreen({super.key});
+  const CoverLetterBuilderScreen({this.draftKey, super.key});
+
+  /// Which saved letter to edit. Null is the first one.
+  final String? draftKey;
 
   @override
   ConsumerState<CoverLetterBuilderScreen> createState() =>
@@ -47,6 +60,8 @@ class _CoverLetterBuilderScreenState
   bool _isExporting = false;
   AppPreferencesDao? _preferences;
   Timer? _saveTimer;
+
+  String get _key => widget.draftKey ?? _draftKey;
 
   Map<String, TextEditingController> get _fields => {
     'name': _nameController,
@@ -67,7 +82,7 @@ class _CoverLetterBuilderScreenState
     try {
       final database = await ref.read(appDatabaseProvider).database;
       final preferences = AppPreferencesDao(database);
-      final saved = await preferences.getString(_draftKey);
+      final saved = await preferences.getString(_key);
       if (!mounted) {
         return;
       }
@@ -98,7 +113,13 @@ class _CoverLetterBuilderScreenState
       for (final field in _fields.entries) field.key: field.value.text,
     });
     try {
-      await _preferences?.setString(_draftKey, draft);
+      final preferences = _preferences;
+      if (preferences == null) return;
+      await preferences.setString(_key, draft);
+      final keys = await coverLetterKeys(preferences);
+      if (!keys.contains(_key)) {
+        await preferences.setString(_indexKey, jsonEncode([...keys, _key]));
+      }
     } catch (error) {
       debugPrint('Could not save the cover letter draft: $error');
     }
@@ -117,9 +138,9 @@ class _CoverLetterBuilderScreenState
       _changed();
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Could not read that CV: $error')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not read that CV: $error')),
+        );
       }
     }
   }
@@ -150,120 +171,125 @@ class _CoverLetterBuilderScreenState
         backgroundColor: AppColors.background,
         surfaceTintColor: Colors.transparent,
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(AppTheme.horizontalScreenInset),
-        children: [
-          const Text(
-            'Draft and export locally. Nothing is sent to a service.',
-            style: TextStyle(color: AppColors.secondaryText),
-          ),
-          const SizedBox(height: 12),
-          if (resumes.isNotEmpty)
-            PopupMenuButton<Resume>(
-              onSelected: _fillFromResume,
-              itemBuilder: (context) => [
-                for (final resume in resumes)
-                  PopupMenuItem(value: resume, child: Text(resume.title)),
+      body: SafeArea(
+        top: false,
+        child: ListView(
+          padding: const EdgeInsets.all(AppTheme.horizontalScreenInset),
+          children: [
+            const Text(
+              'Draft and export locally. Nothing is sent to a service.',
+              style: TextStyle(color: AppColors.secondaryText),
+            ),
+            const SizedBox(height: 12),
+            if (resumes.isNotEmpty)
+              PopupMenuButton<Resume>(
+                onSelected: _fillFromResume,
+                itemBuilder: (context) => [
+                  for (final resume in resumes)
+                    PopupMenuItem(value: resume, child: Text(resume.title)),
+                ],
+                child: const ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.person_search_outlined),
+                  title: Text('Fill name and role from a saved CV'),
+                ),
+              ),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final starter in _starters.entries)
+                  ActionChip(
+                    label: Text('${starter.key} starter'),
+                    onPressed: _bodyController.text.trim().isNotEmpty
+                        ? null
+                        : () {
+                      _bodyController.text = starter.value;
+                      _changed();
+                    },
+                  ),
               ],
-              child: const ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(Icons.person_search_outlined),
-                title: Text('Fill name and role from a saved CV'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const ValueKey('cover_letter_name'),
+              controller: _nameController,
+              textCapitalization: TextCapitalization.words,
+              onChanged: (_) => _changed(),
+              decoration: const InputDecoration(labelText: 'Your name'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const ValueKey('cover_letter_role'),
+              controller: _roleController,
+              textCapitalization: TextCapitalization.sentences,
+              onChanged: (_) => _changed(),
+              decoration: const InputDecoration(labelText: 'Role (optional)'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const ValueKey('cover_letter_company'),
+              controller: _companyController,
+              textCapitalization: TextCapitalization.words,
+              onChanged: (_) => _changed(),
+              decoration: const InputDecoration(
+                labelText: 'Company (optional)',
               ),
             ),
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final starter in _starters.entries)
-                ActionChip(
-                  label: Text('${starter.key} starter'),
-                  onPressed: _bodyController.text.trim().isNotEmpty
-                      ? null
-                      : () {
-                    _bodyController.text = starter.value;
-                    _changed();
-                  },
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            key: const ValueKey('cover_letter_name'),
-            controller: _nameController,
-            textCapitalization: TextCapitalization.words,
-            onChanged: (_) => _changed(),
-            decoration: const InputDecoration(labelText: 'Your name'),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            key: const ValueKey('cover_letter_role'),
-            controller: _roleController,
-            textCapitalization: TextCapitalization.sentences,
-            onChanged: (_) => _changed(),
-            decoration: const InputDecoration(labelText: 'Role (optional)'),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            key: const ValueKey('cover_letter_company'),
-            controller: _companyController,
-            textCapitalization: TextCapitalization.words,
-            onChanged: (_) => _changed(),
-            decoration: const InputDecoration(labelText: 'Company (optional)'),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            key: const ValueKey('cover_letter_recipient'),
-            textCapitalization: TextCapitalization.sentences,
-            controller: _recipientController,
-            onChanged: (_) => _changed(),
-            decoration: const InputDecoration(
-              labelText: 'Greeting (optional)',
-              hintText: 'Dear Hiring Manager,',
+            const SizedBox(height: 12),
+            TextField(
+              key: const ValueKey('cover_letter_recipient'),
+              textCapitalization: TextCapitalization.sentences,
+              controller: _recipientController,
+              onChanged: (_) => _changed(),
+              decoration: const InputDecoration(
+                labelText: 'Greeting (optional)',
+                hintText: 'Dear Hiring Manager,',
+              ),
             ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            key: const ValueKey('cover_letter_body'),
-            controller: _bodyController,
-            minLines: 8,
-            maxLines: 14,
-            textCapitalization: TextCapitalization.sentences,
-            onChanged: (_) => _changed(),
-            decoration: const InputDecoration(
-              labelText: 'Letter',
-              alignLabelWithHint: true,
-              hintText:
-              'Explain your interest, relevant experience, and what you can contribute.',
+            const SizedBox(height: 12),
+            TextField(
+              key: const ValueKey('cover_letter_body'),
+              controller: _bodyController,
+              minLines: 8,
+              maxLines: 14,
+              textCapitalization: TextCapitalization.sentences,
+              onChanged: (_) => _changed(),
+              decoration: const InputDecoration(
+                labelText: 'Letter',
+                alignLabelWithHint: true,
+                hintText:
+                'Explain your interest, relevant experience, and what you can contribute.',
+              ),
             ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            key: const ValueKey('cover_letter_closing'),
-            controller: _closingController,
-            onChanged: (_) => _changed(),
-            decoration: const InputDecoration(
-              labelText: 'Closing (optional)',
-              hintText: 'Sincerely,',
+            const SizedBox(height: 12),
+            TextField(
+              key: const ValueKey('cover_letter_closing'),
+              controller: _closingController,
+              onChanged: (_) => _changed(),
+              decoration: const InputDecoration(
+                labelText: 'Closing (optional)',
+                hintText: 'Sincerely,',
+              ),
             ),
-          ),
-          const SizedBox(height: 20),
-          FilledButton.icon(
-            key: const ValueKey('export_cover_letter'),
-            onPressed:
-            _isExporting ||
-                _nameController.text.trim().isEmpty ||
-                _bodyController.text.trim().isEmpty
-                ? null
-                : _export,
-            icon: _isExporting
-                ? const SizedBox.square(
-              dimension: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-                : const Icon(Icons.picture_as_pdf_outlined),
-            label: const Text('Preview and export PDF'),
-          ),
-        ],
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              key: const ValueKey('export_cover_letter'),
+              onPressed:
+              _isExporting ||
+                  _nameController.text.trim().isEmpty ||
+                  _bodyController.text.trim().isEmpty
+                  ? null
+                  : _export,
+              icon: _isExporting
+                  ? const SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+                  : const Icon(Icons.picture_as_pdf_outlined),
+              label: const Text('Preview and export PDF'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -288,9 +314,12 @@ class _CoverLetterBuilderScreenState
       setState(() => _isExporting = false);
       await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
-          builder: (context) => CoverLetterPreviewScreen(
-            bytes: bytes,
-            fileName: '$filename.pdf',
+          builder: (context) => SafeArea(
+            top: false,
+            child: CoverLetterPreviewScreen(
+              bytes: bytes,
+              fileName: '$filename.pdf',
+            ),
           ),
         ),
       );

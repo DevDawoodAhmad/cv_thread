@@ -119,7 +119,26 @@ class _UserDetailsEditorScreenState
       child: Scaffold(
         backgroundColor: AppColors.background,
         appBar: AppBar(
-          title: const Text('User Details'),
+          toolbarHeight: 60,
+          titleSpacing: 0,
+          title: data == null
+              ? null
+              : _EditorStepper(
+            stepNames: _stepNamesFor(data),
+            currentStep: _currentStep,
+            onStepSelected: _jumpToStep,
+          ),
+          bottom: data == null
+              ? null
+              : PreferredSize(
+            preferredSize: const Size.fromHeight(3),
+            child: LinearProgressIndicator(
+              value: (_currentStep + 1) / _stepNamesFor(data).length,
+              minHeight: 3,
+              color: AppColors.primary,
+              backgroundColor: AppColors.raisedSurface,
+            ),
+          ),
           backgroundColor: AppColors.background,
           surfaceTintColor: Colors.transparent,
           actions: [
@@ -146,14 +165,9 @@ class _UserDetailsEditorScreenState
             ),
             data: (resumeData) => Column(
               children: [
-                _EditorStepper(
-                  stepNames: _stepNamesFor(resumeData),
-                  currentStep: _currentStep,
-                  onStepSelected: _jumpToStep,
-                ),
                 Expanded(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
                     child: _buildCurrentStep(resumeData),
                   ),
                 ),
@@ -193,7 +207,7 @@ class _UserDetailsEditorScreenState
         entryTitleLabel: 'Title',
         entrySubtitleLabel: 'Details',
         showBullets: true,
-        showSmartPhrases: true,
+        showSmartPhrases: false,
       );
     }
     return switch (_currentStep) {
@@ -217,7 +231,7 @@ class _UserDetailsEditorScreenState
         entrySubtitleLabel: 'Company',
         showBullets: true,
         showCurrentToggle: true,
-        showSmartPhrases: true,
+        showSmartPhrases: false,
       ),
       3 => _buildSkillsStep(data),
       _ => _buildEntryStep(
@@ -246,7 +260,95 @@ class _UserDetailsEditorScreenState
           title: 'Personal details',
           description: 'Add the best way for employers to reach you.',
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 10),
+        Center(
+          child: Column(
+            children: [
+              Semantics(
+                button: true,
+                label: _photoPath == null
+                    ? 'Add profile photo'
+                    : 'Change photo',
+                child: InkWell(
+                  key: const ValueKey('choose_profile_photo'),
+                  customBorder: const CircleBorder(),
+                  onTap: _isChoosingPhoto ? null : _chooseProfilePhoto,
+                  child: Container(
+                    width: 96,
+                    height: 96,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: AppColors.raisedSurface,
+                      border: Border.all(color: AppColors.primary, width: 2),
+                    ),
+                    child: _isChoosingPhoto
+                        ? const CircularProgressIndicator(strokeWidth: 2)
+                        : _photoPath != null
+                        ? ClipOval(
+                      child: LocalProfilePhoto(
+                        path: _photoPath!,
+                        size: 92,
+                      ),
+                    )
+                        : const Icon(
+                      Icons.add_a_photo_outlined,
+                      size: 30,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                _photoPath == null ? 'Add profile photo' : 'Tap to change',
+                style: const TextStyle(
+                  color: AppColors.secondaryText,
+                  fontSize: 12,
+                ),
+              ),
+              if (_photoPath != null)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IconButton(
+                      key: const ValueKey('crop_profile_photo'),
+                      tooltip: 'Crop photo',
+                      onPressed: _isChoosingPhoto ? null : _recropPhoto,
+                      icon: const Icon(Icons.crop),
+                    ),
+                    IconButton(
+                      key: const ValueKey('remove_profile_photo'),
+                      tooltip: 'Remove photo',
+                      onPressed: () => setState(() {
+                        _photoPath = null;
+                        _includePhoto = false;
+                      }),
+                      icon: const Icon(Icons.delete_outline),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+        if (_photoPath != null) ...[
+          SwitchListTile(
+            key: const ValueKey('include_profile_photo'),
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Include photo on CV'),
+            subtitle: Text(
+              templateSupportsPhoto
+                  ? 'Turn off for ATS no-photo mode.'
+                  : 'This ATS-friendly template always omits photos.',
+            ),
+            value: _includePhoto && templateSupportsPhoto,
+            onChanged: templateSupportsPhoto
+                ? (value) => setState(() => _includePhoto = value)
+                : null,
+            activeTrackColor: AppColors.primary,
+          ),
+        ],
+        const SizedBox(height: 12),
         _inputField(
           'Full name',
           _fullNameController,
@@ -286,6 +388,8 @@ class _UserDetailsEditorScreenState
               fontWeight: FontWeight.w600,
             ),
           ),
+          // Room for the floating label of the first link field.
+          const SizedBox(height: 14),
           for (final label in professionalLinkLabels)
             if (_visibleLinkLabels.contains(label))
               _inputField(
@@ -313,66 +417,6 @@ class _UserDetailsEditorScreenState
             (_headlineController.text.trim().isNotEmpty ||
                 (data.sectionOf('skills')?.entries.isNotEmpty ?? false)))
           _roleRecommendationsCard(data),
-        const SizedBox(height: 4),
-        Row(
-          children: [
-            if (_photoPath case final photoPath?)
-              Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: LocalProfilePhoto(path: photoPath, size: 60),
-              ),
-            Expanded(
-              child: OutlinedButton.icon(
-                key: const ValueKey('choose_profile_photo'),
-                onPressed: _isChoosingPhoto ? null : _chooseProfilePhoto,
-                icon: _isChoosingPhoto
-                    ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-                    : const Icon(Icons.add_a_photo_outlined),
-                label: Text(
-                  _photoPath == null ? 'Add profile photo' : 'Change photo',
-                ),
-              ),
-            ),
-            if (_photoPath != null)
-              IconButton(
-                key: const ValueKey('crop_profile_photo'),
-                tooltip: 'Crop photo',
-                onPressed: _isChoosingPhoto ? null : _recropPhoto,
-                icon: const Icon(Icons.crop),
-              ),
-            if (_photoPath != null)
-              IconButton(
-                key: const ValueKey('remove_profile_photo'),
-                tooltip: 'Remove photo',
-                onPressed: () => setState(() {
-                  _photoPath = null;
-                  _includePhoto = false;
-                }),
-                icon: const Icon(Icons.delete_outline),
-              ),
-          ],
-        ),
-        if (_photoPath != null) ...[
-          SwitchListTile(
-            key: const ValueKey('include_profile_photo'),
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Include photo on CV'),
-            subtitle: Text(
-              templateSupportsPhoto
-                  ? 'Turn off for ATS no-photo mode.'
-                  : 'This ATS-friendly template always omits photos.',
-            ),
-            value: _includePhoto && templateSupportsPhoto,
-            onChanged: templateSupportsPhoto
-                ? (value) => setState(() => _includePhoto = value)
-                : null,
-            activeTrackColor: AppColors.primary,
-          ),
-        ],
       ],
     );
   }
@@ -1104,7 +1148,7 @@ class _UserDetailsEditorScreenState
   }
 }
 
-class _EditorStepper extends StatelessWidget {
+class _EditorStepper extends StatefulWidget {
   const _EditorStepper({
     required this.stepNames,
     required this.currentStep,
@@ -1116,51 +1160,107 @@ class _EditorStepper extends StatelessWidget {
   final ValueChanged<int> onStepSelected;
 
   @override
+  State<_EditorStepper> createState() => _EditorStepperState();
+}
+
+class _EditorStepperState extends State<_EditorStepper> {
+  static const _icons = [
+    Icons.person_outline,
+    Icons.school_outlined,
+    Icons.work_outline,
+    Icons.star_outline,
+    Icons.info_outline,
+  ];
+
+  final _selectedKey = GlobalKey();
+
+  @override
+  void didUpdateWidget(_EditorStepper oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.currentStep == widget.currentStep) return;
+    // Keeps the selected step in view when there are many sections.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final selected = _selectedKey.currentContext;
+      if (mounted && selected != null) {
+        Scrollable.ensureVisible(
+          selected,
+          alignment: 0.5,
+          duration: const Duration(milliseconds: 250),
+        );
+      }
+    });
+  }
+
+  /// The narrowest a step can be and still be easy to tap.
+  static const _minSlot = 36.0;
+
+  @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
-      child: SizedBox(
-        height: 42,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          itemCount: stepNames.length,
-          separatorBuilder: (context, index) => const SizedBox(width: 4),
-          itemBuilder: (context, index) => SizedBox(
-            width: 70,
-            child: InkWell(
-              key: ValueKey('editor-step-${stepNames[index].toLowerCase()}'),
-              onTap: () => onStepSelected(index),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: Column(
-                  children: [
-                    Text(
-                      stepNames[index],
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: currentStep == index
-                            ? AppColors.primary
-                            : AppColors.secondaryText,
-                        fontWeight: currentStep == index
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Container(
-                      height: 3,
-                      decoration: BoxDecoration(
-                        color: currentStep == index
-                            ? AppColors.primary
-                            : AppColors.raisedSurface,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                    ),
-                  ],
-                ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final count = widget.stepNames.length;
+        // Steps share the width evenly, so none is cut at an edge. Only a
+        // long list of custom sections scrolls.
+        final share = constraints.maxWidth / count;
+        final slot = share < _minSlot ? _minSlot : share;
+        final row = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < count; i++)
+              SizedBox(
+                width: slot,
+                child: Center(child: _step(i)),
               ),
+          ],
+        );
+        return share < _minSlot
+            ? SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: row,
+        )
+            : row;
+      },
+    );
+  }
+
+  /// A round icon. The section name is shown as the heading below the bar.
+  Widget _step(int index) {
+    final name = widget.stepNames[index];
+    final selected = index == widget.currentStep;
+    final done = index < widget.currentStep;
+
+    return Tooltip(
+      key: selected ? _selectedKey : null,
+      message: name,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: InkWell(
+          key: ValueKey('editor-step-${name.toLowerCase()}'),
+          customBorder: const CircleBorder(),
+          onTap: () => widget.onStepSelected(index),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 250),
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: selected ? AppColors.primary : AppColors.raisedSurface,
+              border: Border.all(
+                color: selected || done
+                    ? AppColors.primary
+                    : Colors.transparent,
+                width: 1.5,
+              ),
+            ),
+            child: Icon(
+              index < _icons.length ? _icons[index] : Icons.notes,
+              size: 18,
+              color: selected
+                  ? AppColors.background
+                  : done
+                  ? AppColors.primary
+                  : AppColors.secondaryText,
             ),
           ),
         ),
@@ -1465,25 +1565,18 @@ class _StepTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            color: AppColors.primaryText,
-            fontWeight: FontWeight.w700,
-          ),
+    // One compact line, to leave the screen to the fields. The description
+    // is still read out by screen readers.
+    return Semantics(
+      header: true,
+      hint: description,
+      child: Text(
+        title,
+        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+          color: AppColors.primaryText,
+          fontWeight: FontWeight.w700,
         ),
-        const SizedBox(height: 6),
-        Text(
-          description,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: AppColors.secondaryText,
-            height: 1.4,
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -1822,9 +1915,7 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
           labelText: label,
           hintText: hint,
           errorText: field == 'endDate' ? _dateOrderError : null,
-          helperText: field == 'endDate'
-              ? _dateOrderInfo
-              : null,
+          helperText: field == 'endDate' ? _dateOrderInfo : null,
           suffixIcon: isDate
               ? const Icon(Icons.calendar_today_outlined, size: 18)
               : null,

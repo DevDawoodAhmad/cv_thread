@@ -17,16 +17,16 @@ final resumeRepositoryProvider = FutureProvider<ResumeRepository>((ref) async {
 });
 
 final resumeImportRepositoryProvider = FutureProvider<ResumeImportRepository>((
-  ref,
-) async {
+    ref,
+    ) async {
   final database = await ref.watch(appDatabaseProvider).database;
   return SqliteResumeRepository(database);
 });
 
 final resumesListProvider =
-    AsyncNotifierProvider<ResumesListNotifier, List<Resume>>(
-      ResumesListNotifier.new,
-    );
+AsyncNotifierProvider<ResumesListNotifier, List<Resume>>(
+  ResumesListNotifier.new,
+);
 
 class ResumesListNotifier extends AsyncNotifier<List<Resume>> {
   @override
@@ -36,16 +36,17 @@ class ResumesListNotifier extends AsyncNotifier<List<Resume>> {
   }
 
   Future<void> createResume(
-    String title, {
-    String templateId = 'modern',
-  }) async {
+      String title, {
+        String templateId = 'modern',
+      }) async {
     await createResumeAndReturn(title, templateId: templateId);
   }
 
   Future<Resume?> createResumeAndReturn(
-    String title, {
-    String templateId = 'modern',
-  }) async {
+      String title, {
+        String templateId = 'modern',
+        String? accentColor,
+      }) async {
     final trimmedTitle = _requireTitle(title);
     final timestamp = _now();
     Resume? created;
@@ -53,7 +54,11 @@ class ResumesListNotifier extends AsyncNotifier<List<Resume>> {
     state = await AsyncValue.guard(() async {
       final repository = await ref.read(resumeRepositoryProvider.future);
       created = await repository.createWithDefaultSections(
-        _newResume(trimmedTitle, timestamp, templateId),
+        _newResume(
+          trimmedTitle,
+          timestamp,
+          templateId,
+        ).copyWith(accentColor: accentColor),
       );
       return repository.getAll();
     });
@@ -102,8 +107,8 @@ class ResumesListNotifier extends AsyncNotifier<List<Resume>> {
   }
 
   Future<void> _mutate(
-    Future<void> Function(ResumeRepository repository) action,
-  ) async {
+      Future<void> Function(ResumeRepository repository) action,
+      ) async {
     _showLoadingIfNoData();
     state = await AsyncValue.guard(() async {
       final repository = await ref.read(resumeRepositoryProvider.future);

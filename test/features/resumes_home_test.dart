@@ -19,8 +19,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   testWidgets('Home smart tool cards have equal heights on narrow screens', (
-    tester,
-  ) async {
+      tester,
+      ) async {
     tester.view.physicalSize = const Size(320, 720);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -30,7 +30,7 @@ void main() {
       ProviderScope(
         overrides: [
           resumeRepositoryProvider.overrideWith(
-            (ref) async => _MemoryResumeRepository(),
+                (ref) async => _MemoryResumeRepository(),
           ),
         ],
         child: MaterialApp(theme: AppTheme.dark, home: ResumesHomeScreen()),
@@ -49,15 +49,15 @@ void main() {
   });
 
   testWidgets('empty state creates a resume and default sections', (
-    tester,
-  ) async {
+      tester,
+      ) async {
     final repository = _MemoryResumeRepository();
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           resumeRepositoryProvider.overrideWith((ref) async => repository),
           resumeEditorRepositoryProvider.overrideWith(
-            (ref) async => _MemoryResumeEditorRepository(repository),
+                (ref) async => _MemoryResumeEditorRepository(repository),
           ),
         ],
         child: MaterialApp(theme: AppTheme.dark, home: ResumesHomeScreen()),
@@ -79,13 +79,13 @@ void main() {
     expect(created.templateId, 'minimal');
     expect(repository.sectionsFor(created.id!), hasLength(4));
     expect(find.byType(UserDetailsEditorScreen), findsOneWidget);
-    expect(find.text('User Details'), findsOneWidget);
+    expect(find.byKey(const ValueKey('editor-step-personal')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('onboarding navigates directly to Home without auth', (
-    tester,
-  ) async {
+      tester,
+      ) async {
     final repository = _MemoryResumeRepository();
     await tester.pumpWidget(
       ProviderScope(
@@ -266,10 +266,10 @@ class _MemoryResumeRepository implements ResumeRepository {
 
   @override
   Future<Resume> duplicate(
-    int id, {
-    required String title,
-    required String timestamp,
-  }) async {
+      int id, {
+        required String title,
+        required String timestamp,
+      }) async {
     final source = await getById(id);
     if (source == null) {
       throw StateError('Resume $id does not exist.');

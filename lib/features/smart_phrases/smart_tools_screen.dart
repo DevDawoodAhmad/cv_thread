@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../export/cover_letter_builder_screen.dart';
+import '../invoice/invoice_list_screen.dart';
 import 'ats_checker_screen.dart';
 import 'smart_phrase_bank_sheet.dart';
 
@@ -27,7 +28,7 @@ class SmartToolsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Practical guidance to make your application stand out.',
+              'Practical guidance to help with your applications and work.',
               style: Theme.of(
                 context,
               ).textTheme.bodyMedium?.copyWith(color: AppColors.secondaryText),
@@ -76,6 +77,18 @@ class SmartToolsScreen extends StatelessWidget {
               onTap: () => Navigator.of(context).push<void>(
                 MaterialPageRoute<void>(
                   builder: (context) => const AtsCheckerScreen(),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            _ToolCard(
+              key: const ValueKey('invoice_tool'),
+              icon: Icons.receipt_long_outlined,
+              title: 'Invoice Maker',
+              description: 'Bill clients, track payments and export a PDF.',
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (context) => const InvoiceListScreen(),
                 ),
               ),
             ),

@@ -15,15 +15,15 @@ class OnboardingScreen extends StatefulWidget {
 class _OnboardingScreenState extends State<OnboardingScreen> {
   static const _slides = [
     (
-    title: 'Your story,\nbeautifully written.',
+    title: 'Your educational story,\nbeautifully written.',
     description:
     'Build a professional CV in minutes with clear, guided steps.',
     icon: Icons.description_outlined,
     ),
     (
-    title: 'Smart help,\nthat works offline.',
+    title: 'Smart checks,\nthat work offline.',
     description:
-    'Use curated resume phrases and a practical ATS checklist. No account or AI subscription needed.',
+    'Check your CV with a practical ATS checklist. No account or subscription needed.',
     icon: Icons.auto_awesome_outlined,
     ),
     (
