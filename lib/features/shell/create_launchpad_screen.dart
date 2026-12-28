@@ -8,10 +8,9 @@ import '../resumes_list/presentation/resumes_providers.dart';
 import '../templates/template_catalog.dart';
 import '../templates/widgets/template_catalog_card.dart';
 
-/// The Templates tab: pick a colour, tap a design, name the CV.
+/// Templates tab: every design owns its accent colour; no global colour bar.
 class CreateLaunchpadScreen extends ConsumerStatefulWidget {
   const CreateLaunchpadScreen({required this.onResumeCreated, super.key});
-
   final ValueChanged<Resume> onResumeCreated;
 
   @override
@@ -19,24 +18,24 @@ class CreateLaunchpadScreen extends ConsumerStatefulWidget {
       _CreateLaunchpadScreenState();
 }
 
-const _accents = {
-  'Teal': '#0E9488',
-  'Mustard': '#C99700',
-  'Navy': '#1E3A5F',
-  'Coral': '#E05A47',
-  'Slate': '#374151',
-  'Forest': '#1F4D3A',
-};
-
-Color _color(String hex) =>
-    Color(0xFF000000 | int.parse(hex.substring(1), radix: 16));
-
 class _CreateLaunchpadScreenState extends ConsumerState<CreateLaunchpadScreen> {
-  String _accent = _accents.values.first;
   bool _creating = false;
+
+  Color _accentFor(CvTemplateOption template) => switch (template.category) {
+    'Modern' => AppColors.templateBlue,
+    'Minimal' => AppColors.templateIndigo,
+    'Classic' => AppColors.templateAmber,
+    'Executive' => AppColors.templateEmerald,
+    'Creative' => AppColors.templatePlum,
+    _ => AppColors.primary,
+  };
+
+  String _hexFor(Color color) =>
+      '#${color.toARGB32().toRadixString(16).substring(2).toUpperCase()}';
 
   @override
   Widget build(BuildContext context) {
+    final templates = cvPickerTemplates;
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
@@ -44,57 +43,44 @@ class _CreateLaunchpadScreenState extends ConsumerState<CreateLaunchpadScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
               child: Text(
                 'Templates',
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                   color: AppColors.primaryText,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Row(
-                children: [
-                  for (final accent in _accents.entries)
-                    IconButton(
-                      tooltip: accent.key,
-                      onPressed: () => setState(() => _accent = accent.value),
-                      icon: CircleAvatar(
-                        radius: 15,
-                        backgroundColor: _color(accent.value),
-                        child: _accent == accent.value
-                            ? const Icon(
-                          Icons.check,
-                          size: 18,
-                          color: Colors.white,
-                        )
-                            : null,
-                      ),
-                    ),
-                ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+              child: Text(
+                'Choose a design to start your next CV.',
+                style: Theme.of(context)
+                    .textTheme
+                    .bodySmall
+                    ?.copyWith(color: AppColors.secondaryText),
               ),
             ),
             Expanded(
               child: GridView.builder(
                 key: const ValueKey('create_template_gallery'),
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 2,
                   crossAxisSpacing: 12,
                   mainAxisSpacing: 12,
-                  childAspectRatio: 0.7,
+                  childAspectRatio: 0.70,
                 ),
-                itemCount: cvPickerTemplates.length,
+                itemCount: templates.length,
                 itemBuilder: (context, index) {
-                  final template = cvPickerTemplates[index];
+                  final template = templates[index];
+                  final accent = _accentFor(template);
                   return TemplateCatalogCard(
                     template: template,
-                    accentColor: _color(_accent),
+                    accentColor: accent,
                     selected: false,
-                    onTap: () => _create(template.id),
+                    onTap: () => _create(template.id, _hexFor(accent)),
                   );
                 },
               ),
@@ -105,9 +91,9 @@ class _CreateLaunchpadScreenState extends ConsumerState<CreateLaunchpadScreen> {
     );
   }
 
-  Future<void> _create(String templateId) async {
+  Future<void> _create(String templateId, String accentColor) async {
     if (_creating) return;
-    _creating = true;
+    setState(() => _creating = true);
     try {
       final title = await showDialog<String>(
         context: context,
@@ -119,7 +105,7 @@ class _CreateLaunchpadScreenState extends ConsumerState<CreateLaunchpadScreen> {
           .createResumeAndReturn(
         title,
         templateId: templateId,
-        accentColor: _accent,
+        accentColor: accentColor,
       );
       if (!mounted) return;
       if (resume == null) {
@@ -130,14 +116,13 @@ class _CreateLaunchpadScreenState extends ConsumerState<CreateLaunchpadScreen> {
       }
       widget.onResumeCreated(resume);
     } finally {
-      _creating = false;
+      if (mounted) setState(() => _creating = false);
     }
   }
 }
 
 class _NameDialog extends StatefulWidget {
   const _NameDialog();
-
   @override
   State<_NameDialog> createState() => _NameDialogState();
 }
@@ -160,35 +145,33 @@ class _NameDialogState extends State<_NameDialog> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+  Widget build(BuildContext context) => AlertDialog(
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+    ),
+    title: const Text('Name your CV'),
+    content: TextField(
+      key: const ValueKey('create_title_field'),
+      controller: _controller,
+      autofocus: true,
+      textCapitalization: TextCapitalization.words,
+      decoration: const InputDecoration(
+        labelText: 'Resume title',
+        hintText: 'e.g. Product Designer',
       ),
-      title: const Text('Name your CV'),
-      content: TextField(
-        key: const ValueKey('create_title_field'),
-        controller: _controller,
-        autofocus: true,
-        textCapitalization: TextCapitalization.words,
-        decoration: const InputDecoration(
-          labelText: 'Resume title',
-          hintText: 'e.g. Product Designer',
-        ),
-        onChanged: (_) => setState(() {}),
-        onSubmitted: (_) => _submit(),
+      onChanged: (_) => setState(() {}),
+      onSubmitted: (_) => _submit(),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Cancel'),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        TextButton(
-          key: const ValueKey('create_resume_button'),
-          onPressed: _controller.text.trim().isEmpty ? null : _submit,
-          child: const Text('Create'),
-        ),
-      ],
-    );
-  }
+      TextButton(
+        key: const ValueKey('create_resume_button'),
+        onPressed: _controller.text.trim().isEmpty ? null : _submit,
+        child: const Text('Create'),
+      ),
+    ],
+  );
 }
