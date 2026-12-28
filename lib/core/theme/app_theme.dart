@@ -74,7 +74,8 @@ abstract final class AppTheme {
     cardTheme: CardThemeData(
       color: AppColors.surface,
       surfaceTintColor: Colors.transparent,
-      elevation: 0,
+      elevation: 1.5,
+      shadowColor: const Color(0x337A3E1D),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(cardRadius),
         side: const BorderSide(color: AppColors.outline),
@@ -112,6 +113,8 @@ abstract final class AppTheme {
         backgroundColor: AppColors.primary,
         foregroundColor: AppColors.background,
         minimumSize: const Size.fromHeight(52),
+        elevation: 5,
+        shadowColor: const Color(0x99C2410C),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(buttonRadius),
         ),
@@ -119,7 +122,8 @@ abstract final class AppTheme {
     ),
     navigationBarTheme: NavigationBarThemeData(
       height: 72,
-      elevation: 3,
+      elevation: 14,
+      shadowColor: const Color(0x667A3E1D),
       backgroundColor: AppColors.surface,
       indicatorColor: const Color(0xFFFFDCC2),
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
@@ -129,6 +133,20 @@ abstract final class AppTheme {
           fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
         );
       }),
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith((s) =>
+      s.contains(WidgetState.selected)
+          ? Colors.white
+          : const Color(0xFF6B4E45)),
+      trackColor: WidgetStateProperty.resolveWith((s) =>
+      s.contains(WidgetState.selected)
+          ? AppColors.primary
+          : const Color(0xFFF3DFC3)),
+      trackOutlineColor: WidgetStateProperty.resolveWith((s) =>
+      s.contains(WidgetState.selected)
+          ? AppColors.primary
+          : const Color(0xFF6B4E45)),
     ),
     snackBarTheme: const SnackBarThemeData(
       backgroundColor: AppColors.raisedSurface,

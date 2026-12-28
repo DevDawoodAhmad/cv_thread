@@ -54,8 +54,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       return;
     }
     _pageController.nextPage(
-      duration: const Duration(milliseconds: 280),
-      curve: Curves.easeOutCubic,
+      duration: const Duration(milliseconds: 600),
+      curve: Curves.easeInOutCubic,
     );
   }
 
@@ -92,38 +92,54 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       setState(() => _currentPage = index),
                   itemBuilder: (context, index) {
                     final slide = _slides[index];
-                    return LayoutBuilder(
-                      builder: (context, constraints) => SingleChildScrollView(
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            minHeight: constraints.maxHeight,
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              _SlideArtwork(index: index, icon: slide.icon),
-                              const SizedBox(height: 36),
-                              Text(
-                                slide.title,
-                                textAlign: TextAlign.center,
-                                style: Theme.of(context).textTheme.headlineSmall
-                                    ?.copyWith(
-                                  color: AppColors.primaryText,
-                                  fontWeight: FontWeight.w700,
-                                  height: 1.15,
+                    return AnimatedBuilder(
+                      animation: _pageController,
+                      builder: (context, child) {
+                        final ready = _pageController.hasClients &&
+                            _pageController.position.hasContentDimensions;
+                        final page = ready
+                            ? _pageController.page ?? index.toDouble()
+                            : _currentPage.toDouble();
+                        final away = (page - index).abs().clamp(0.0, 1.0);
+                        return Opacity(
+                          opacity: 1 - away,
+                          child: Transform.scale(
+                              scale: 1 - away * 0.08, child: child),
+                        );
+                      },
+                      child: LayoutBuilder(
+                        builder: (context, constraints) => SingleChildScrollView(
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight: constraints.maxHeight,
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                _SlideArtwork(index: index, icon: slide.icon),
+                                const SizedBox(height: 36),
+                                Text(
+                                  slide.title,
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(context).textTheme.headlineSmall
+                                      ?.copyWith(
+                                    color: AppColors.primaryText,
+                                    fontWeight: FontWeight.w700,
+                                    height: 1.15,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                slide.description,
-                                textAlign: TextAlign.center,
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(
-                                  color: AppColors.secondaryText,
-                                  height: 1.5,
+                                const SizedBox(height: 12),
+                                Text(
+                                  slide.description,
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(context).textTheme.bodyMedium
+                                      ?.copyWith(
+                                    color: AppColors.secondaryText,
+                                    height: 1.5,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),

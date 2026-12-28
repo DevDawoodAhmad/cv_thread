@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../editor/presentation/editor_providers.dart';
 import '../preview/resume_preview_screen.dart';
 import 'template_catalog.dart';
+import 'template_tints.dart';
 import 'widgets/template_miniature.dart';
 
 class TemplateSelectionScreen extends ConsumerStatefulWidget {
@@ -100,22 +101,26 @@ class _TemplateSelectionScreenState
                     },
                     itemBuilder: (context, i) {
                       final t = templates[i];
-                      return AnimatedScale(
-                        scale: i == index ? 1 : 0.88,
-                        duration: const Duration(milliseconds: 320),
-                        curve: Curves.easeOutBack,
-                        child: GestureDetector(
-                          key: ValueKey('template-card-${t.id}'),
-                          onTap: () => goTo(i),
-                          child: Padding(
-                            padding: const EdgeInsets.all(10),
-                            child: Center(
-                              child: FittedBox(
-                                child: TemplateMiniature(
-                                  templateId: t.id,
-                                  accentColor: _templateAccent(t),
-                                  width: 280,
-                                  height: 396,
+                      return _Tilt(
+                        controller: _pages!,
+                        index: i,
+                        child: AnimatedScale(
+                          scale: i == index ? 1 : 0.88,
+                          duration: const Duration(milliseconds: 320),
+                          curve: Curves.easeOutBack,
+                          child: GestureDetector(
+                            key: ValueKey('template-card-${t.id}'),
+                            onTap: () => goTo(i),
+                            child: Padding(
+                              padding: const EdgeInsets.all(10),
+                              child: Center(
+                                child: FittedBox(
+                                  child: TemplateMiniature(
+                                    templateId: t.id,
+                                    accentColor: _templateAccent(t),
+                                    width: 280,
+                                    height: 396,
+                                  ),
                                 ),
                               ),
                             ),
@@ -127,10 +132,19 @@ class _TemplateSelectionScreenState
                 ),
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 220),
-                  child: Text(
-                    '${current.label}: ${current.description}',
+                  child: Container(
                     key: ValueKey(current.id),
-                    style: const TextStyle(color: AppColors.secondaryText),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 18, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: templateTint(current.id),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: Text(
+                      current.label,
+                      style: const TextStyle(
+                          color: Colors.white, fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -154,7 +168,7 @@ class _TemplateSelectionScreenState
                           border: Border.all(
                             width: 2.5,
                             color: i == index
-                                ? _templateAccent(templates[i])
+                                ? templateTint(templates[i].id)
                                 : Colors.transparent,
                           ),
                         ),
@@ -256,4 +270,37 @@ class _TemplateError extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Turns side cards away from the viewer as the carousel moves.
+class _Tilt extends StatelessWidget {
+  const _Tilt({
+    required this.controller,
+    required this.index,
+    required this.child,
+  });
+
+  final PageController controller;
+  final int index;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: controller,
+    child: child,
+    builder: (context, child) {
+      final page = controller.hasClients &&
+          controller.position.hasContentDimensions
+          ? controller.page ?? index.toDouble()
+          : controller.initialPage.toDouble();
+      final turn = (page - index).clamp(-1.0, 1.0);
+      return Transform(
+        alignment: Alignment.center,
+        transform: Matrix4.identity()
+          ..setEntry(3, 2, 0.0012)
+          ..rotateY(turn * 0.42),
+        child: child,
+      );
+    },
+  );
 }

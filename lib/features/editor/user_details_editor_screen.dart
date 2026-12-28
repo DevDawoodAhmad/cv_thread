@@ -1,6 +1,9 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+
+import '../../core/motion.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -168,7 +171,10 @@ class _UserDetailsEditorScreenState
                 Expanded(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
-                    child: _buildCurrentStep(resumeData),
+                    child: FadeOnChange(
+                      value: _currentStep,
+                      child: _buildCurrentStep(resumeData),
+                    ),
                   ),
                 ),
               ],
