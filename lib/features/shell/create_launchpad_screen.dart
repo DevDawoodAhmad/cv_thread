@@ -130,7 +130,7 @@ class _CreateLaunchpadScreenState extends ConsumerState<CreateLaunchpadScreen> {
                     width: double.infinity,
                     child: FilledButton.icon(
                       key: const ValueKey('create_resume_button'),
-                      onPressed: _createResume,
+                      onPressed: _creating ? null : _createResume,
                       icon: const Icon(Icons.arrow_forward_rounded),
                       label: const Text('Create and open Editor'),
                     ),
@@ -157,7 +157,19 @@ class _CreateLaunchpadScreenState extends ConsumerState<CreateLaunchpadScreen> {
     );
   }
 
+  bool _creating = false;
+
   Future<void> _createResume() async {
+    if (_creating) return;
+    setState(() => _creating = true);
+    try {
+      await _runCreateResume();
+    } finally {
+      if (mounted) setState(() => _creating = false);
+    }
+  }
+
+  Future<void> _runCreateResume() async {
     final title = _titleController.text.trim();
     if (title.isEmpty) {
       setState(() => _titleError = 'Type a title here to continue.');

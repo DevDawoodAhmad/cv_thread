@@ -421,7 +421,7 @@ void main() {
     );
     await tester.tap(find.text('Create and open Editor'));
     await tester.pumpAndSettle();
-    expect(find.text('User Details'), findsOneWidget);
+    expect(find.byKey(const ValueKey('editor-step-personal')), findsOneWidget);
 
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -429,7 +429,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('QA Engineer'));
     await tester.pumpAndSettle();
-    expect(find.text('User Details'), findsOneWidget);
+    expect(find.byKey(const ValueKey('editor-step-personal')), findsOneWidget);
   });
 
   test(

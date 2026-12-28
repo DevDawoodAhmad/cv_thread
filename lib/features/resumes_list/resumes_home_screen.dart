@@ -158,7 +158,20 @@ class _ResumesHomeScreenState extends ConsumerState<ResumesHomeScreen> {
     );
   }
 
+  /// Stops repeated taps from starting a second create while one is running.
+  bool _creating = false;
+
   Future<void> _createResume() async {
+    if (_creating) return;
+    _creating = true;
+    try {
+      await _runCreateResume();
+    } finally {
+      _creating = false;
+    }
+  }
+
+  Future<void> _runCreateResume() async {
     final title = await _showTitleDialog(
       heading: 'Create a resume',
       actionLabel: 'Create',
@@ -170,9 +183,23 @@ class _ResumesHomeScreenState extends ConsumerState<ResumesHomeScreen> {
     if (templateId == null || !mounted) {
       return;
     }
-    final resume = await ref
-        .read(resumesListProvider.notifier)
-        .createResumeAndReturn(title, templateId: templateId);
+    final navigator = Navigator.of(context, rootNavigator: true);
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const PopScope(
+        canPop: false,
+        child: Center(child: CircularProgressIndicator()),
+      ),
+    );
+    final Resume? resume;
+    try {
+      resume = await ref
+          .read(resumesListProvider.notifier)
+          .createResumeAndReturn(title, templateId: templateId);
+    } finally {
+      navigator.pop();
+    }
     if (!mounted) {
       return;
     }
