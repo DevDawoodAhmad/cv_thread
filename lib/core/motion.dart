@@ -7,17 +7,26 @@ class SmoothPageTransitions extends PageTransitionsBuilder {
   @override
   Widget buildTransitions<T>(PageRoute<T> route, BuildContext context,
       Animation<double> animation, Animation<double> secondary, Widget child) {
-    final curved =
-    CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
-    return FadeTransition(
-      opacity: curved,
-      child: SlideTransition(
-        position: Tween(begin: const Offset(0, 0.05), end: Offset.zero)
-            .animate(curved),
-        child: child,
+    final enter = CurvedAnimation(
+        parent: animation, curve: Curves.easeInOutCubicEmphasized);
+    final leave = CurvedAnimation(
+        parent: secondary, curve: Curves.easeInOutCubicEmphasized);
+    // The old screen drifts left while the new one slides in from the right.
+    return SlideTransition(
+      position: Tween(begin: Offset.zero, end: const Offset(-0.12, 0))
+          .animate(leave),
+      child: FadeTransition(
+        opacity: enter,
+        child: SlideTransition(
+          position: Tween(begin: const Offset(0.22, 0), end: Offset.zero)
+              .animate(enter),
+          child: child,
+        ),
       ),
     );
   }
+
+  Duration get transitionDuration => const Duration(milliseconds: 450);
 }
 
 /// Fades its child in when [value] changes, without rebuilding its state.
@@ -34,7 +43,7 @@ class FadeOnChange extends StatefulWidget {
 class _FadeOnChangeState extends State<FadeOnChange>
     with SingleTickerProviderStateMixin {
   late final _controller = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 280), value: 1);
+      vsync: this, duration: const Duration(milliseconds: 420), value: 1);
 
   @override
   void didUpdateWidget(FadeOnChange old) {
@@ -49,10 +58,18 @@ class _FadeOnChangeState extends State<FadeOnChange>
   }
 
   @override
-  Widget build(BuildContext context) => FadeTransition(
-    opacity: CurvedAnimation(parent: _controller, curve: Curves.easeOut),
-    child: widget.child,
-  );
+  Widget build(BuildContext context) {
+    final curved =
+    CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
+    return FadeTransition(
+      opacity: curved,
+      child: SlideTransition(
+        position: Tween(begin: const Offset(0, 0.06), end: Offset.zero)
+            .animate(curved),
+        child: widget.child,
+      ),
+    );
+  }
 }
 
 /// Shrinks slightly while a finger is on the child. Taps still reach the child.
