@@ -1,0 +1,184 @@
+import 'dart:typed_data';
+
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+
+import '../../../domain/models/resume_editor_data.dart';
+import '../../templates/studio_styles.dart';
+
+pw.MultiPage studioPage(ResumeEditorData data, StudioStyle s,
+    {required pw.Font body, required pw.Font bold, required pw.Font heading,
+      Uint8List? photo, double scale = 1}) {
+  final ink = PdfColor.fromInt(s.ink), accent = PdfColor.fromInt(s.accent);
+  pw.Text text(String v, double size, {pw.Font? font, PdfColor? color}) =>
+      pw.Text(v,
+          style: pw.TextStyle(
+              font: font ?? body, fontSize: size * scale, color: color ?? ink));
+
+  final personal = data.sectionOf('personal')?.entries;
+  final me = personal == null || personal.isEmpty ? null : personal.first;
+  final details = [for (final b in me?.bullets ?? []) b.content as String];
+  final label = RegExp(r'^[A-Za-z ]+:\s*');
+  final summary = details
+      .where((d) => d.startsWith('Summary:'))
+      .map((d) => d.replaceFirst(label, ''))
+      .join(' ');
+  final contacts = details
+      .where((d) => !d.startsWith('Summary:'))
+      .map((d) => d.replaceFirst(label, ''))
+      .where((d) => d.trim().isNotEmpty);
+
+  final side = <pw.Widget>[
+    if (contacts.isNotEmpty) text('Contact', 12, font: heading, color: accent),
+    for (final c in contacts) text(c, 8.5),
+  ];
+  final main = <pw.Widget>[
+    if (summary.isNotEmpty) text(summary, 9),
+  ];
+  for (final section in data.sections) {
+    final type = section.section.type;
+    if (type == 'personal' || !section.section.isVisible) continue;
+    if (section.entries.isEmpty) continue;
+    final narrow = const ['skills', 'languages', 'certifications'].contains(type);
+    final out = narrow ? side : main;
+    out.add(pw.SizedBox(height: 12));
+    out.add(text(section.section.title, 12, font: heading, color: accent));
+    for (final item in section.entries) {
+      final e = item.entry;
+      final dates = [e.startDate, e.isCurrent ? 'Present' : e.endDate]
+          .whereType<String>()
+          .where((d) => d.isNotEmpty)
+          .join(' - ');
+      final meta = [e.subtitle, e.location, dates]
+          .whereType<String>()
+          .where((d) => d.isNotEmpty)
+          .join('  |  ');
+      out.add(pw.SizedBox(height: 4));
+      if (e.title.isNotEmpty) out.add(text(e.title, 9.5, font: bold));
+      if (meta.isNotEmpty) out.add(text(meta, 8));
+      for (final b in item.bullets) {
+        out.add(pw.Bullet(
+            text: b.content,
+            bulletColor: accent,
+            bulletSize: 3,
+            style: pw.TextStyle(font: body, fontSize: 8.5 * scale, color: ink)));
+      }
+    }
+  }
+
+  pw.Widget circle(double size) => pw.Container(
+      width: size,
+      height: size,
+      decoration: pw.BoxDecoration(color: accent, shape: pw.BoxShape.circle));
+
+  pw.Widget wash(double size, int color) => pw.Container(
+      width: size,
+      height: size,
+      decoration: pw.BoxDecoration(
+          color: PdfColor.fromInt(color), shape: pw.BoxShape.circle));
+
+  pw.Widget background(pw.Context context) => pw.FullPage(
+    ignoreMargins: true,
+    child: pw.Stack(children: [
+      pw.Positioned.fill(
+          child: pw.Container(color: PdfColor.fromInt(s.page))),
+      if (s.shape == 'circles') ...[
+        pw.Positioned(right: -50, top: -40, child: circle(140)),
+        pw.Positioned(left: -30, bottom: -60, child: circle(120)),
+      ],
+      if (s.shape == 'corner') ...[
+        pw.Positioned(left: -70, top: -80, child: wash(230, 0xFFE4F4CF)),
+        pw.Positioned(left: -60, bottom: -90, child: wash(180, 0xFFE6F0FF)),
+      ],
+      if (s.shape == 'splash')
+        pw.Positioned(left: -20, top: -25, child: wash(170, 0xFFC5F4E3)),
+      if (s.shape == 'blush')
+        pw.Positioned(right: -80, top: -90, child: wash(260, 0xFFFBE0E5)),
+      if (s.shape == 'squares')
+        pw.Positioned(
+            left: 24, top: 24, child: pw.Container(width: 14, height: 14, color: accent)),
+      if (s.shape == 'peach')
+        pw.Positioned(
+            right: 0,
+            top: 0,
+            child: pw.Container(
+                width: 210,
+                height: 180,
+                color: PdfColor.fromInt(0xFFFDEBDD))),
+      if (s.shape == 'block')
+        pw.Positioned(
+            right: 24, top: 24, child: pw.Container(width: 26, height: 26, color: accent)),
+      if (s.shape == 'triangle' && context.pageNumber == 1)
+        pw.Positioned(
+            right: 30,
+            top: 0,
+            child: pw.CustomPaint(
+                size: const PdfPoint(150, 80),
+                painter: (canvas, size) => canvas
+                  ..moveTo(0, size.y)
+                  ..lineTo(size.x, size.y)
+                  ..lineTo(size.x / 2, 0)
+                  ..closePath()
+                  ..setFillColor(accent)
+                  ..fillPath())),
+    ]),
+  );
+
+  final name = me?.entry.title.trim() ?? '';
+  final centered = s.shape == 'squares' || s.shape == 'triangle';
+  final portrait = photo == null
+      ? null
+      : pw.ClipOval(
+      child: pw.Image(pw.MemoryImage(photo),
+          width: 84, height: 84, fit: pw.BoxFit.cover));
+  final centeredHeader = pw.Center(
+      child: pw.Column(children: [
+        if (portrait != null) portrait,
+        pw.SizedBox(height: 8),
+        text(name.isEmpty ? data.resume.title : name, 24, font: heading),
+        text(me?.entry.subtitle ?? '', 11, color: accent),
+      ]));
+
+  final header = pw.Row(children: [
+    if (photo != null) ...[
+      pw.ClipRRect(
+          horizontalRadius: s.shape == 'arch' ? 45 : 8,
+          verticalRadius: s.shape == 'arch' ? 45 : 8,
+          child: pw.Image(pw.MemoryImage(photo),
+              width: 90, height: 100, fit: pw.BoxFit.cover)),
+      pw.SizedBox(width: 20),
+    ],
+    pw.Expanded(
+        child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              text(name.isEmpty ? data.resume.title : name, 28, font: heading),
+              text(me?.entry.subtitle ?? '', 11, color: accent),
+            ])),
+  ]);
+
+  return pw.MultiPage(
+    pageTheme: pw.PageTheme(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(36),
+        buildBackground: background),
+    build: (context) => [
+      centered ? centeredHeader : header,
+      pw.SizedBox(height: 22),
+      if (s.shape == 'single') ...[...side, ...main],
+      if (s.shape != 'single') pw.Partitions(children: [
+        pw.Partition(
+            width: 160,
+            child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: side)),
+        pw.Partition(
+            child: pw.Padding(
+                padding: const pw.EdgeInsets.only(left: 18),
+                child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: main))),
+      ]),
+    ],
+  );
+}

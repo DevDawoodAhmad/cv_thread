@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../motion.dart';
 import 'app_colors.dart';
 import 'cv_typography.dart';
 
@@ -16,7 +17,7 @@ abstract final class AppTheme {
       );
 
   static final ColorScheme _scheme = ColorScheme.fromSeed(
-    seedColor: AppColors.templateIndigo,
+    seedColor: AppColors.primary,
     brightness: Brightness.light,
     surface: AppColors.surface,
     primary: AppColors.primary,
@@ -24,6 +25,10 @@ abstract final class AppTheme {
     error: AppColors.error,
   ).copyWith(
     onPrimary: AppColors.background,
+    primaryContainer: const Color(0xFFFFDCC2),
+    onPrimaryContainer: const Color(0xFF3A1500),
+    secondaryContainer: const Color(0xFFFFE8D6),
+    onSecondaryContainer: const Color(0xFF3A1500),
     onSecondary: AppColors.background,
     onSurface: AppColors.primaryText,
     onError: AppColors.background,
@@ -41,16 +46,22 @@ abstract final class AppTheme {
     colorScheme: _scheme,
     scaffoldBackgroundColor: AppColors.background,
     canvasColor: AppColors.background,
-    fontFamily: CvTypography.defaultBodyFamily,
+    fontFamily: 'PlusJakartaSans',
+    textTheme: const TextTheme(
+      headlineSmall: TextStyle(fontWeight: FontWeight.w700, letterSpacing: -0.4),
+      titleLarge: TextStyle(fontWeight: FontWeight.w700, letterSpacing: -0.3),
+      bodyMedium: TextStyle(height: 1.45),
+      bodySmall: TextStyle(height: 1.45),
+    ),
     visualDensity: VisualDensity.standard,
     splashFactory: InkSparkle.splashFactory,
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {
-        TargetPlatform.android: ZoomPageTransitionsBuilder(),
+        TargetPlatform.android: SmoothPageTransitions(),
         TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
         TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
-        TargetPlatform.windows: ZoomPageTransitionsBuilder(),
-        TargetPlatform.linux: ZoomPageTransitionsBuilder(),
+        TargetPlatform.windows: SmoothPageTransitions(),
+        TargetPlatform.linux: SmoothPageTransitions(),
       },
     ),
     appBarTheme: const AppBarTheme(
@@ -107,8 +118,10 @@ abstract final class AppTheme {
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
+      height: 72,
+      elevation: 3,
       backgroundColor: AppColors.surface,
-      indicatorColor: AppColors.primary.withValues(alpha: 0.18),
+      indicatorColor: const Color(0xFFFFDCC2),
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
         final selected = states.contains(WidgetState.selected);
         return TextStyle(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../studio_styles.dart';
 import '../template_catalog.dart';
 
 class TemplateMiniature extends StatelessWidget {
@@ -41,8 +42,89 @@ class TemplateMiniature extends StatelessWidget {
     );
   }
 
+  Widget _studio(StudioStyle s) {
+    final ink = Color(s.ink), accent = Color(s.accent);
+    Widget t(String v, double size, [Color? c]) => Text(v,
+        style: TextStyle(
+            fontSize: size, height: 1.5, color: c ?? ink,
+            fontWeight: size > 7 ? FontWeight.w700 : FontWeight.w400));
+    Widget block(String title, List<String> lines) => Padding(
+        padding: const EdgeInsets.only(bottom: 9),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          t(title, 8, accent),
+          for (final l in lines) t(l, 5.2),
+        ]));
+    Widget dot(double d) => Container(
+        width: d, height: d,
+        decoration: BoxDecoration(color: accent, shape: BoxShape.circle));
+    final centered = s.shape == 'squares' || s.shape == 'triangle';
+    final single = s.shape == 'single';
+    Widget wash(double d, int c) => Container(
+        width: d, height: d,
+        decoration: BoxDecoration(color: Color(c), shape: BoxShape.circle));
+    return FittedBox(
+      fit: BoxFit.fill,
+      child: Container(
+        width: 210, height: 270, color: Color(s.page),
+        child: Stack(children: [
+          if (s.shape == 'circles') ...[
+            Positioned(right: -25, top: -20, child: dot(70)),
+            Positioned(left: -15, bottom: -30, child: dot(60)),
+          ],
+          if (s.shape == 'corner') ...[
+            Positioned(left: -40, top: -45, child: wash(120, 0xFFE4F4CF)),
+            Positioned(left: -35, bottom: -55, child: wash(100, 0xFFE6F0FF)),
+          ],
+          if (s.shape == 'splash')
+            Positioned(left: -8, top: -12, child: wash(95, 0xFFC5F4E3)),
+          if (s.shape == 'blush')
+            Positioned(right: -45, top: -50, child: wash(140, 0xFFFBE0E5)),
+          if (s.shape == 'squares')
+            Positioned(left: 12, top: 12, child: ColoredBox(
+                color: accent, child: const SizedBox.square(dimension: 9))),
+          if (s.shape == 'triangle')
+            Positioned(left: 55, top: 0, child: ClipPath(
+                clipper: const _Point(),
+                child: SizedBox(width: 100, height: 55, child: ColoredBox(color: accent)))),
+          if (s.shape == 'block')
+            Positioned(right: 12, top: 12, child: ColoredBox(
+                color: accent, child: const SizedBox.square(dimension: 14))),
+          if (s.shape == 'peach')
+            const Positioned(right: 0, top: 0, child: SizedBox(width: 90, height: 85,
+                child: ColoredBox(color: Color(0xFFFDEBDD)))),
+          Positioned(left: centered ? 80 : 14, top: 16, child: Container(
+              width: 50, height: 58,
+              decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.vertical(
+                  top: Radius.circular(s.shape == 'arch' || s.shape == 'triangle' ? 25 : 4),
+                  bottom: const Radius.circular(4))),
+              child: Icon(Icons.person, size: 38, color: Color(s.page)))),
+          Positioned(left: centered ? 0 : 76, top: centered ? 76 : 26, right: centered ? 0 : 10, child: Column(
+              crossAxisAlignment: centered ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+              children: [t('Sara Khan', 15), t('Product Designer', 7, accent)])),
+          Positioned(left: 14, top: centered ? 108 : 90, width: single ? 180 : 62, child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                block('Contact', ['sara@mail.com', '+92 300 0000000', 'Multan']),
+                block('Skills', ['User research', 'Prototyping', 'Figma', 'Design systems']),
+                block('Languages', ['English', 'Urdu']),
+              ])),
+          Positioned(left: single ? 14 : 86, top: single ? 188 : (centered ? 108 : 90), right: 10, child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                block('Experience', ['Product Designer, Studio One', '2023 - Present',
+                  'Led the redesign of the mobile app', 'Built a shared component library']),
+                block('Education', ['BS Computer Science', '2019 - 2023']),
+                block('Projects', ['Booking app', 'Design handbook']),
+              ])),
+        ]),
+      ),
+    );
+  }
+
   Widget _buildArtwork() {
     final layoutId = cvTemplateLayoutId(templateId);
+    final studio = studioStyles[layoutId];
+    if (studio != null) return _studio(studio);
     if (layoutId == 'executive') {
       return _buildSidebar(const Color(0xFFF0F4F3), accentColor);
     }
@@ -352,4 +434,16 @@ class TemplateMiniature extends StatelessWidget {
       ],
     );
   }
+}
+class _Point extends CustomClipper<Path> {
+  const _Point();
+
+  @override
+  Path getClip(Size size) => Path()
+    ..lineTo(size.width, 0)
+    ..lineTo(size.width / 2, size.height)
+    ..close();
+
+  @override
+  bool shouldReclip(_Point oldClipper) => false;
 }

@@ -1,3 +1,4 @@
+import '../../core/motion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -67,7 +68,9 @@ class _ResumesHomeScreenState extends ConsumerState<ResumesHomeScreen> {
               const SizedBox(height: 22),
               KeyedSubtree(
                 key: widget.createKey,
-                child: _CreateHeroCard(onCreate: _createResume),
+                child: PressScale(
+                  child: _CreateHeroCard(onCreate: _createResume),
+                ),
               ),
               const SizedBox(height: 12),
               KeyedSubtree(
@@ -372,13 +375,13 @@ class _CreateHeroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppColors.teal,
-      borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+      color: Theme.of(context).colorScheme.primaryContainer,
+      borderRadius: BorderRadius.circular(28),
       child: InkWell(
         onTap: onCreate,
-        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+        borderRadius: BorderRadius.circular(28),
         child: Padding(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.all(24),
           child: Row(
             children: [
               Expanded(
@@ -388,7 +391,7 @@ class _CreateHeroCard extends StatelessWidget {
                     Text(
                       'Create a new CV',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: Colors.white,
+                        color: Theme.of(context).colorScheme.onPrimaryContainer,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -396,7 +399,7 @@ class _CreateHeroCard extends StatelessWidget {
                     Text(
                       'Start with a few details. We’ll take it from there.',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Colors.white.withValues(alpha: 0.88),
+                        color: Theme.of(context).colorScheme.onPrimaryContainer,
                         height: 1.4,
                       ),
                     ),
@@ -405,14 +408,14 @@ class _CreateHeroCard extends StatelessWidget {
               ),
               const SizedBox(width: 14),
               Container(
-                width: 46,
-                height: 46,
-                decoration: const BoxDecoration(
-                  color: AppColors.aiAccent,
-                  shape: BoxShape.circle,
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.circular(18),
                 ),
                 child: const Icon(
-                  Icons.arrow_forward_rounded,
+                  Icons.add_rounded,
                   color: AppColors.background,
                 ),
               ),

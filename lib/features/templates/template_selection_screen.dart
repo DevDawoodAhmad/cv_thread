@@ -72,7 +72,10 @@ class _TemplateSelectionScreenState
               ref.read(resumeEditorProvider(widget.resumeId).notifier).reload(),
         ),
         data: (data) {
-          final templates = cvPickerTemplates;
+          final templates = [
+            ...cvPickerTemplates.where((t) => t.id.startsWith('studio_')),
+            ...cvPickerTemplates.where((t) => !t.id.startsWith('studio_')),
+          ];
           final found = templates.indexWhere((t) => t.id == selectedId);
           final index = found < 0 ? 0 : found;
           _pages ??= PageController(viewportFraction: 0.78, initialPage: index);

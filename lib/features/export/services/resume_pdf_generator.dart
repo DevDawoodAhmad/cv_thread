@@ -1,3 +1,5 @@
+import '../../templates/studio_styles.dart';
+import 'studio_pdf_templates.dart';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -115,6 +117,14 @@ class ResumePdfGenerator {
             (_usesSerifHeading(output.resume.headingFont)
                 ? pw.Font.timesBold()
                 : pw.Font.helveticaBold());
+
+    final studio = studioStyles[style];
+    if (studio != null) {
+      pdf.addPage(studioPage(output, studio,
+          body: bodyFont, bold: bodyBold, heading: headingFont,
+          photo: profilePhoto, scale: textScale));
+      return pdf.save();
+    }
 
     final sidebarBg = isSplitSidebar ? accent : PdfColor.fromInt(0xFFF0F4F3);
 
