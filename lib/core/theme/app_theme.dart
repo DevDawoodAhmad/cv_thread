@@ -17,7 +17,7 @@ abstract final class AppTheme {
 
   static final ColorScheme _scheme = ColorScheme.fromSeed(
     seedColor: AppColors.templateIndigo,
-    brightness: Brightness.dark,
+    brightness: Brightness.light,
     surface: AppColors.surface,
     primary: AppColors.primary,
     secondary: AppColors.teal,
@@ -33,9 +33,11 @@ abstract final class AppTheme {
     outline: AppColors.outline,
   );
 
-  static final ThemeData dark = ThemeData(
+  static ThemeData get dark => light; // old name, used by tests
+
+  static final ThemeData light = ThemeData(
     useMaterial3: true,
-    brightness: Brightness.dark,
+    brightness: Brightness.light,
     colorScheme: _scheme,
     scaffoldBackgroundColor: AppColors.background,
     canvasColor: AppColors.background,
