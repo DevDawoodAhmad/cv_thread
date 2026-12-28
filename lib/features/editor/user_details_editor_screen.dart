@@ -427,11 +427,24 @@ class _UserDetailsEditorScreenState
       final selected = await ImagePicker().pickImage(
         source: ImageSource.gallery,
         imageQuality: 88,
+        maxWidth: 2000,
+        maxHeight: 2000,
       );
       if (selected == null || !mounted) {
         return;
       }
+      if (await selected.length() > 10 * 1024 * 1024) {
+        _showError('Choose a photo smaller than 10 MB.');
+        return;
+      }
       final bytes = await selected.readAsBytes();
+      // Check the file's first bytes, because a file name can be wrong.
+      final isJpg = bytes.length > 4 && bytes[0] == 0xFF && bytes[1] == 0xD8;
+      final isPng = bytes.length > 4 && bytes[0] == 0x89 && bytes[1] == 0x50;
+      if (!isJpg && !isPng) {
+        _showError('Choose a JPG or PNG photo.');
+        return;
+      }
       final path = await _cropAndSave(bytes);
       if (path != null && mounted) {
         final templateId = ref
@@ -447,7 +460,7 @@ class _UserDetailsEditorScreenState
         });
       }
     } catch (error) {
-      _showError('Could not save profile photo: $error');
+      _showError('That photo could not be used. Try another JPG or PNG.');
     } finally {
       if (mounted) {
         setState(() => _isChoosingPhoto = false);

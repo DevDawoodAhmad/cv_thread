@@ -44,10 +44,14 @@ class TemplateMiniature extends StatelessWidget {
 
   Widget _studio(StudioStyle s) {
     final ink = Color(s.ink), accent = Color(s.accent);
-    Widget t(String v, double size, [Color? c]) => Text(v,
-        style: TextStyle(
-            fontSize: size, height: 1.5, color: c ?? ink,
-            fontWeight: size > 7 ? FontWeight.w700 : FontWeight.w400));
+    // Draws a bar in place of each line of text.
+    Widget t(String v, double size, [Color? c]) => Container(
+        width: v.length * size * 0.46,
+        height: size * 0.55,
+        margin: EdgeInsets.symmetric(vertical: size * 0.3),
+        decoration: BoxDecoration(
+            color: c ?? ink.withValues(alpha: size > 7 ? 0.85 : 0.3),
+            borderRadius: BorderRadius.circular(size)));
     Widget block(String title, List<String> lines) => Padding(
         padding: const EdgeInsets.only(bottom: 9),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

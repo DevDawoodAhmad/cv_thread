@@ -1,5 +1,7 @@
-import 'package:file_selector/file_selector.dart';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_file_dialog/flutter_file_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -72,28 +74,43 @@ class _ImportResumeScreenState extends ConsumerState<ImportResumeScreen> {
     );
   }
 
+  static const _maxBackupBytes = 25 * 1024 * 1024;
+
   Future<void> _pickFile() async {
+    setState(() => _error = null);
     try {
-      // No type filter: Android often labels a saved .json file as a generic
-      // file and greys it out. The content is validated on import instead.
-      final file = await openFile();
-      if (file == null) {
+      // Returns a path to a cached copy, so a large file is not loaded into
+      // memory before it has been checked.
+      final picked = await FlutterFileDialog.pickFile(
+        params: const OpenFileDialogParams(
+          fileExtensionsFilter: ['json'],
+          copyFileToCacheDir: true,
+        ),
+      );
+      if (picked == null) return;
+      final file = File(picked);
+      if (!picked.toLowerCase().endsWith('.json') ||
+          await file.length() > _maxBackupBytes) {
+        _reject();
         return;
       }
-      // Android may still list other files, so they are rejected here.
       final text = (await file.readAsString()).trim();
       if (!mounted) return;
       if (!text.startsWith('{')) {
-        setState(() => _error = 'Please choose a .json backup file.');
+        _reject();
         return;
       }
       _inputController.text = text;
       await _import();
-    } catch (error) {
-      if (mounted) {
-        setState(() => _error = 'Could not read that file: $error');
-      }
+    } catch (_) {
+      _reject();
     }
+  }
+
+  void _reject() {
+    if (!mounted) return;
+    setState(() => _error =
+    'This file can’t be imported. Choose a .json backup made by this app.');
   }
 
   Future<void> _import() async {
