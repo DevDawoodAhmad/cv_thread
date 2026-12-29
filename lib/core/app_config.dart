@@ -1,5 +1,5 @@
 abstract final class AppConfig {
-  static const appName = 'Skill Studio';
+  static const appName = 'Turtly';
   static const privacyPolicyUrl =
       'https://sites.google.com/view/skill-studio-privacy';
   static const supportEmail = 'skillstudio@gmail.com';

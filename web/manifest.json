@@ -1,6 +1,6 @@
 {
-    "name": "Skill Studio",
-    "short_name": "Skill Studio",
+    "name": "Turtly",
+    "short_name": "Turtly",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0E1514",

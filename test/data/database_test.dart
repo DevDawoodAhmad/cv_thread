@@ -95,7 +95,7 @@ void main() {
         Entry(
           sectionId: sectionId,
           title: 'Mobile Engineer',
-          subtitle: 'Skill Studio',
+          subtitle: 'Turtly',
           location: 'Remote',
           startDate: '2024-01',
           endDate: null,
@@ -254,7 +254,7 @@ void main() {
       Entry(
         sectionId: experienceSection.id!,
         title: 'Mobile Engineer',
-        subtitle: 'Skill Studio',
+        subtitle: 'Turtly',
         location: 'Remote',
         startDate: '2024-01',
         endDate: null,
