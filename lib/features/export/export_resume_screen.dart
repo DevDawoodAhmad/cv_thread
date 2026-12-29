@@ -111,7 +111,8 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: AppColors.raisedSurface,
+            color: AppColors.surface,
+            boxShadow: AppTheme.softShadow,
             borderRadius: BorderRadius.circular(AppTheme.cardRadius),
           ),
           child: Column(

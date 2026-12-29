@@ -24,7 +24,9 @@ class TemplateCatalogCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final tint = templateTint(template.id);
     return Material(
-      color: tint.withValues(alpha: 0.16),
+      color: AppColors.surface,
+      elevation: 3,
+      shadowColor: const Color(0x557A3E1D),
       borderRadius: BorderRadius.circular(AppTheme.cardRadius),
       child: InkWell(
         key: ValueKey('template-card-${template.id}'),
@@ -32,18 +34,23 @@ class TemplateCatalogCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppTheme.cardRadius),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppTheme.cardRadius),
             border: Border.all(
-              color: selected ? tint : tint.withValues(alpha: 0.45),
-              width: selected ? 2 : 1,
+              color: selected ? tint : Colors.transparent,
+              width: 2,
             ),
           ),
           child: Column(
             children: [
               Expanded(
-                child: Center(
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: tint.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
                   child: FittedBox(
                     fit: BoxFit.contain,
                     child: TemplateMiniature(

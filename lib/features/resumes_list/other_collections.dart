@@ -75,7 +75,6 @@ class _OtherCollectionsState extends State<OtherCollections> {
 
   Widget _tile(IconData icon, String title, String subtitle, Widget screen) =>
       Card(
-        color: AppColors.raisedSurface,
         child: ListTile(
           leading: Icon(icon, color: AppColors.aiAccent),
           title: Text(title),

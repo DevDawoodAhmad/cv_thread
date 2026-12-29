@@ -4,6 +4,12 @@ class StudioStyle {
   final String label;
   final int page, ink, accent;
   final String shape; // block, arch, circles, peach, triangle
+
+  String get photoShape {
+    if (shape == 'arch') return 'arch';
+    const round = ['triangle', 'squares', 'corner'];
+    return round.contains(shape) || label == 'Clean' ? 'circle' : 'square';
+  }
 }
 
 const studioStyles = <String, StudioStyle>{

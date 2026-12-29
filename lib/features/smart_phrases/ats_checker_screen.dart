@@ -96,7 +96,8 @@ class _AtsCheckerScreenState extends ConsumerState<AtsCheckerScreen> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
-            color: AppColors.raisedSurface,
+            color: AppColors.surface,
+            boxShadow: AppTheme.softShadow,
             borderRadius: BorderRadius.circular(AppTheme.cardRadius),
           ),
           child: DropdownButton<int>(
@@ -232,7 +233,8 @@ class _AtsCheckerScreenState extends ConsumerState<AtsCheckerScreen> {
             margin: const EdgeInsets.only(bottom: 10),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: AppColors.raisedSurface,
+              color: AppColors.surface,
+              boxShadow: AppTheme.softShadow,
               borderRadius: BorderRadius.circular(AppTheme.cardRadius),
             ),
             child: Row(

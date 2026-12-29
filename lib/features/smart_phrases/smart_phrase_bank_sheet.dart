@@ -303,7 +303,9 @@ class _PhraseCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppColors.raisedSurface,
+      color: AppColors.surface,
+      elevation: 3,
+      shadowColor: const Color(0x557A3E1D),
       borderRadius: BorderRadius.circular(AppTheme.cardRadius),
       child: InkWell(
         borderRadius: BorderRadius.circular(AppTheme.cardRadius),

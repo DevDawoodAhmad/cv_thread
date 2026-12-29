@@ -197,7 +197,7 @@ class _SlideArtwork extends StatelessWidget {
       height: 188,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: AppColors.raisedSurface,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(AppTheme.cardRadius),
         boxShadow: const [
           BoxShadow(
