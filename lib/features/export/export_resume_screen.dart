@@ -123,7 +123,7 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
                     width: 52,
                     height: 52,
                     decoration: BoxDecoration(
-                      color: const Color(0x332DD4BF),
+                      color: const Color(0x1FC2410C),
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: const Icon(
@@ -176,11 +176,11 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
                   hintText: 'my_resume',
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-                    borderSide: const BorderSide(color: Color(0x662D403D)),
+                    borderSide: const BorderSide(color: Color(0xFFEBD3B5)),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-                    borderSide: const BorderSide(color: Color(0x662D403D)),
+                    borderSide: const BorderSide(color: Color(0xFFEBD3B5)),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(AppTheme.cardRadius),
@@ -200,7 +200,7 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
             key: const ValueKey('export_placeholder_warning'),
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: const Color(0x2EFF7A66),
+              color: const Color(0x1FC2410C),
               borderRadius: BorderRadius.circular(AppTheme.cardRadius),
             ),
             child: Column(
@@ -338,7 +338,7 @@ class _ExportResumeScreenState extends ConsumerState<ExportResumeScreen>
         ),
         const SizedBox(height: 24),
         Material(
-          color: const Color(0x2EFF7A66),
+          color: const Color(0x1FC2410C),
           borderRadius: BorderRadius.circular(AppTheme.cardRadius),
           child: InkWell(
             key: const ValueKey('export_ats_banner'),

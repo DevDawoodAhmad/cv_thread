@@ -21,7 +21,7 @@ class LocalProfilePhoto extends StatelessWidget {
               return const Tooltip(
                 message: 'Saved profile photo could not be read.',
                 child: ColoredBox(
-                  color: Color(0xFFE7ECEB),
+                  color: Color(0xFFFFEFD8),
                   child: Icon(Icons.broken_image_outlined),
                 ),
               );
@@ -29,8 +29,8 @@ class LocalProfilePhoto extends StatelessWidget {
             final bytes = snapshot.data;
             if (bytes == null || bytes.isEmpty) {
               return const ColoredBox(
-                color: Color(0xFFE7ECEB),
-                child: Icon(Icons.person_outline, color: Color(0xFF66706E)),
+                color: Color(0xFFFFEFD8),
+                child: Icon(Icons.person_outline, color: Color(0xFF6B4E45)),
               );
             }
             return Image.memory(bytes, fit: BoxFit.cover);

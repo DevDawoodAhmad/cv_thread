@@ -153,7 +153,7 @@ class _ToolCard extends StatelessWidget {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: const Color(0x33FF7A66),
+                  color: const Color(0x1FC2410C),
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Icon(icon, color: AppColors.aiAccent, size: 25),

@@ -663,7 +663,7 @@ class _MiniResumeThumbnail extends StatelessWidget {
             Container(
               height: 2,
               width: index.isEven ? 28 : 23,
-              color: const Color(0xFFB8BEBD),
+              color: const Color(0xFFD9BFA6),
             ),
             const SizedBox(height: 4),
           ],

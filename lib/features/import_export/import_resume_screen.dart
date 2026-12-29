@@ -59,7 +59,7 @@ class _ImportResumeScreenState extends ConsumerState<ImportResumeScreen> {
                 key: const ValueKey('resume_import_error'),
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: const Color(0x2EFF7A66),
+                  color: const Color(0x1FC2410C),
                   borderRadius: BorderRadius.circular(AppTheme.cardRadius),
                 ),
                 child: Text(
