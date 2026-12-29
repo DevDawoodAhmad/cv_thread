@@ -7,7 +7,7 @@ import 'cv_typography.dart';
 abstract final class AppTheme {
   static const double horizontalScreenInset = 20;
   static const double rowPadding = 16;
-  static const double cardRadius = 18;
+  static const double cardRadius = 22;
   static const double buttonRadius = 999;
 
   static OutlineInputBorder _border(Color color, [double width = 1]) =>
@@ -50,10 +50,26 @@ abstract final class AppTheme {
     textTheme: const TextTheme(
       headlineSmall: TextStyle(fontWeight: FontWeight.w700, letterSpacing: -0.4),
       titleLarge: TextStyle(fontWeight: FontWeight.w700, letterSpacing: -0.3),
+      headlineMedium: TextStyle(fontWeight: FontWeight.w700, letterSpacing: -0.5),
+      titleMedium: TextStyle(fontWeight: FontWeight.w700),
+      titleSmall: TextStyle(fontWeight: FontWeight.w700),
+      labelLarge: TextStyle(fontWeight: FontWeight.w700),
+      bodyLarge: TextStyle(height: 1.45),
       bodyMedium: TextStyle(height: 1.45),
       bodySmall: TextStyle(height: 1.45),
     ),
     visualDensity: VisualDensity.standard,
+    iconTheme: const IconThemeData(color: AppColors.secondaryText),
+    primaryIconTheme: const IconThemeData(color: AppColors.primary),
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(foregroundColor: AppColors.primaryText),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(foregroundColor: AppColors.primary),
+    ),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(
+      color: AppColors.primary,
+    ),
     splashFactory: InkSparkle.splashFactory,
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {
@@ -121,7 +137,7 @@ abstract final class AppTheme {
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      height: 72,
+      height: 64,
       elevation: 14,
       shadowColor: const Color(0x667A3E1D),
       backgroundColor: AppColors.surface,
@@ -148,7 +164,38 @@ abstract final class AppTheme {
           ? AppColors.primary
           : const Color(0xFF6B4E45)),
     ),
+    dialogTheme: DialogThemeData(
+      elevation: 8,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      elevation: 8,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      elevation: 6,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+    ),
+    chipTheme: const ChipThemeData(shape: StadiumBorder()),
+    listTileTheme: ListTileThemeData(
+      iconColor: AppColors.primary,
+      textColor: AppColors.primaryText,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+    ),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      elevation: 6,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(shape: const StadiumBorder()),
+    ),
     snackBarTheme: const SnackBarThemeData(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(18)),
+      ),
       backgroundColor: AppColors.raisedSurface,
       contentTextStyle: TextStyle(color: AppColors.primaryText),
       behavior: SnackBarBehavior.floating,

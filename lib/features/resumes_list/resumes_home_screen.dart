@@ -338,9 +338,9 @@ class _HomeHeaderState extends State<_HomeHeader> {
   /// Uses the phone's clock, so it follows the local time zone.
   String get _greeting {
     final hour = DateTime.now().hour;
-    if (hour >= 5 && hour < 12) return 'Good morning';
-    if (hour >= 12 && hour < 17) return 'Good afternoon';
-    return 'Good evening';
+    if (hour >= 5 && hour < 12) return 'Good Morning';
+    if (hour >= 12 && hour < 17) return 'Good Afternoon';
+    return 'Good Evening';
   }
 
   @override
@@ -663,7 +663,7 @@ class _MiniResumeThumbnail extends StatelessWidget {
             Container(
               height: 2,
               width: index.isEven ? 28 : 23,
-              color: const Color(0xFFB8BEBD),
+              color: const Color(0xFFD9BFA6),
             ),
             const SizedBox(height: 4),
           ],
@@ -800,14 +800,13 @@ class _DocumentCards extends StatelessWidget {
       ) {
     return Expanded(
       child: Material(
-        color: color.withValues(alpha: 0.14),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: color.withValues(alpha: 0.55)),
-        ),
+        color: AppColors.surface,
+        elevation: 3,
+        shadowColor: const Color(0x557A3E1D),
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
         child: InkWell(
           key: ValueKey(keyName),
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(AppTheme.cardRadius),
           onTap: () => Navigator.of(
             context,
           ).push<void>(MaterialPageRoute(builder: (_) => screen())),
@@ -816,9 +815,14 @@ class _DocumentCards extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                CircleAvatar(
-                  backgroundColor: color,
-                  child: Icon(icon, color: AppColors.background),
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Icon(icon, color: AppColors.primary),
                 ),
                 const SizedBox(height: 18),
                 Text(

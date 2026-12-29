@@ -1636,7 +1636,7 @@ class _EducationGapBanner extends StatelessWidget {
       margin: const EdgeInsets.only(top: 14),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0x223FB9A8),
+        color: const Color(0x1FC2410C),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppColors.teal),
       ),

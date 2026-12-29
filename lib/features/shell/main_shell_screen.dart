@@ -151,53 +151,72 @@ class _MainShellScreenState extends State<MainShellScreen> {
             ),
             bottomNavigationBar: KeyedSubtree(
               key: _navKey,
-              child: NavigationBar(
-                key: const ValueKey('main_navigation'),
-                selectedIndex: _selectedIndex,
-                onDestinationSelected: _selectTab,
-                destinations: const [
-                  NavigationDestination(
-                    icon: Icon(
-                      Icons.home_outlined,
-                      color: AppColors.secondaryText,
+              child: SafeArea(
+                minimum: const EdgeInsets.only(bottom: 8),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  // Floating, fully rounded and raised above the page.
+                  child: Material(
+                    color: AppColors.surface,
+                    elevation: 12,
+                    shadowColor: const Color(0x667A3E1D),
+                    borderRadius: BorderRadius.circular(32),
+                    clipBehavior: Clip.antiAlias,
+                    child: MediaQuery.removePadding(
+                      context: context,
+                      removeTop: true,
+                      removeBottom: true,
+                      child: NavigationBar(
+                        key: const ValueKey('main_navigation'),
+                        selectedIndex: _selectedIndex,
+                        onDestinationSelected: _selectTab,
+                        destinations: const [
+                          NavigationDestination(
+                            icon: Icon(
+                              Icons.home_outlined,
+                              color: AppColors.secondaryText,
+                            ),
+                            selectedIcon: Icon(
+                              Icons.home_rounded,
+                              color: AppColors.primary,
+                            ),
+                            label: 'Home',
+                          ),
+                          NavigationDestination(
+                            icon: Icon(
+                              Icons.dashboard_customize_outlined,
+                              color: AppColors.secondaryText,
+                            ),
+                            selectedIcon: Icon(
+                              Icons.dashboard_customize,
+                              color: AppColors.primary,
+                            ),
+                            label: 'Templates',
+                          ),
+                          NavigationDestination(
+                            icon: Icon(
+                              Icons.folder_outlined,
+                              color: AppColors.secondaryText,
+                            ),
+                            selectedIcon: Icon(Icons.folder, color: AppColors.primary),
+                            label: 'Saved',
+                          ),
+                          NavigationDestination(
+                            icon: Icon(
+                              Icons.settings_outlined,
+                              color: AppColors.secondaryText,
+                            ),
+                            selectedIcon: Icon(
+                              Icons.settings,
+                              color: AppColors.primary,
+                            ),
+                            label: 'Settings',
+                          ),
+                        ],
+                      ),
                     ),
-                    selectedIcon: Icon(
-                      Icons.home_rounded,
-                      color: AppColors.primary,
-                    ),
-                    label: 'Home',
                   ),
-                  NavigationDestination(
-                    icon: Icon(
-                      Icons.dashboard_customize_outlined,
-                      color: AppColors.secondaryText,
-                    ),
-                    selectedIcon: Icon(
-                      Icons.dashboard_customize,
-                      color: AppColors.primary,
-                    ),
-                    label: 'Templates',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(
-                      Icons.folder_outlined,
-                      color: AppColors.secondaryText,
-                    ),
-                    selectedIcon: Icon(Icons.folder, color: AppColors.primary),
-                    label: 'Saved',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(
-                      Icons.settings_outlined,
-                      color: AppColors.secondaryText,
-                    ),
-                    selectedIcon: Icon(
-                      Icons.settings,
-                      color: AppColors.primary,
-                    ),
-                    label: 'Settings',
-                  ),
-                ],
+                ),
               ),
             ),
           ),

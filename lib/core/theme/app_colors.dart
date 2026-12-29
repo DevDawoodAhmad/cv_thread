@@ -17,7 +17,7 @@ abstract final class AppColors {
 
   static const primaryText = Color(0xFF2D1A14);
   static const secondaryText = Color(0xFF6B4E45);
-  static const hintText = Color(0xFF8A6F64);
+  static const hintText = Color(0xFF7A5F54);
   static const resumePage = Color(0xFFFFFFFF);
 
   // Template accents. Each template card can have a recognisable identity.

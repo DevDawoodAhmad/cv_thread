@@ -220,8 +220,8 @@ class _SlideArtwork extends StatelessWidget {
             height: 76,
             decoration: BoxDecoration(
               color: index == 1
-                  ? const Color(0x33FF7A66)
-                  : const Color(0x332DD4BF),
+                  ? const Color(0x1FC2410C)
+                  : const Color(0x1FC2410C),
               shape: BoxShape.circle,
             ),
             child: Icon(
@@ -274,7 +274,7 @@ class _ResumePreviewArtwork extends StatelessWidget {
                 width: index.isEven ? 80 : 68,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF89918F),
+                  color: const Color(0xFF7A5F54),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
