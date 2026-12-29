@@ -48,7 +48,7 @@ class _CreateLaunchpadScreenState extends ConsumerState<CreateLaunchpadScreen> {
             Align(
               alignment: Alignment.centerRight,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 16, 4),
+                padding: const EdgeInsets.fromLTRB(20, 4, 16, 0),
                 child: Tooltip(
                   message: _grid ? 'Swipe view' : 'Grid view',
                   child: PressScale(
@@ -65,7 +65,7 @@ class _CreateLaunchpadScreenState extends ConsumerState<CreateLaunchpadScreen> {
                               ? Icons.view_carousel_rounded
                               : Icons.grid_view_rounded,
                           key: ValueKey(_grid),
-                          size: 46,
+                          size: 40,
                         ),
                       ),
                     ),
