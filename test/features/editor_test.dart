@@ -180,7 +180,7 @@ void main() {
     );
     await tester.enterText(
       find.byKey(ValueKey('entry-${entry.id}-subtitle')),
-      'Skill Studio',
+      'Turtly',
     );
     await tester.ensureVisible(
       find.byKey(const ValueKey('currently_work_here')),
@@ -193,7 +193,7 @@ void main() {
 
     final saved = editorRepository.entriesFor('experience').single;
     expect(saved.title, 'Mobile Engineer');
-    expect(saved.subtitle, 'Skill Studio');
+    expect(saved.subtitle, 'Turtly');
     expect(saved.isCurrent, isTrue);
     expect(saved.endDate, isNull);
     expect(find.text('Skills'), findsWidgets);

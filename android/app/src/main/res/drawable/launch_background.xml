@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-  <item><shape><gradient android:angle="270" android:startColor="#55281A" android:endColor="#2D1A14"/></shape></item>
-  <item><bitmap android:gravity="center" android:src="@drawable/splash_logo"/></item>
+    <item android:drawable="@color/splash_background"/>
+    <item android:drawable="@drawable/ic_blink_splash"
+        android:width="288dp" android:height="288dp" android:gravity="center"/>
 </layer-list>

@@ -4,10 +4,13 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.time.Duration
+import java.time.Instant
 
 class MainActivity : FlutterActivity() {
     private var pending: MethodChannel.Result? = null
@@ -17,6 +20,19 @@ class MainActivity : FlutterActivity() {
         super.onCreate(savedInstanceState)
         // Flutter draws its own app bars, so the native title bar stays hidden.
         actionBar?.hide()
+        // Lets the blink finish before the system splash disappears (Android 12+).
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            splashScreen.setOnExitAnimationListener { view ->
+                val start = view.iconAnimationStart
+                val length = view.iconAnimationDuration
+                val left = if (start != null && length != null) {
+                    length.minus(Duration.between(start, Instant.now())).toMillis().coerceIn(0L, 1000L)
+                } else {
+                    0L
+                }
+                view.postDelayed({ view.remove() }, left)
+            }
+        }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
