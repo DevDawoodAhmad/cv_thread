@@ -11,11 +11,24 @@ import '../../templates/studio_styles.dart';
 pw.MultiPage studioPage(ResumeEditorData data, StudioStyle s,
     {required pw.Font body, required pw.Font bold, required pw.Font heading,
       Uint8List? photo, PhotoSize size = const PhotoSize(), double scale = 1}) {
-  final ink = PdfColor.fromInt(s.ink), accent = PdfColor.fromInt(s.accent);
+  final layout = data.resume.layout;
+  scale *= layout.textScale;
+  // Only a colour picked on the preview screen replaces the design's own.
+  const picked = ['#2DD4BF', '#0E9488', '#E05A47', '#1E3A5F', '#374151', '#1B4D3E'];
+  final chosen = data.resume.accentColor.toUpperCase();
+  final ink = PdfColor.fromInt(s.ink),
+      accent = picked.contains(chosen)
+          ? PdfColor.fromHex(chosen)
+          : PdfColor.fromInt(s.accent);
+  size = PhotoSize(
+      size.width * layout.photoScale, size.height * layout.photoScale);
   pw.Text text(String v, double size, {pw.Font? font, PdfColor? color}) =>
       pw.Text(v,
           style: pw.TextStyle(
-              font: font ?? body, fontSize: size * scale, color: color ?? ink));
+              font: font ?? body,
+              fontSize: size * scale,
+              lineSpacing: layout.lineGap,
+              color: color ?? ink));
 
   final personal = data.sectionOf('personal')?.entries;
   final me = personal == null || personal.isEmpty ? null : personal.first;
@@ -33,11 +46,20 @@ pw.MultiPage studioPage(ResumeEditorData data, StudioStyle s,
   final violet = s.shape == 'triangle';
   final side = <pw.Widget>[
     if (contacts.isNotEmpty) text('Contact', 12, font: heading, color: accent),
-    for (final c in contacts) text(c, 8.5),
+    for (final c in contacts)
+      if (layout.linksAsNames && (c.startsWith('http') || c.contains('.com/')))
+        pw.UrlLink(
+            destination: c.startsWith('http') ? c : 'https://$c',
+            child: text(
+                Uri.tryParse(c.startsWith('http') ? c : 'https://$c')?.host ?? c,
+                8.5,
+                color: accent))
+      else
+        text(c, 8.5),
   ];
   if (violet && summary.isNotEmpty) {
     side.addAll([
-      pw.SizedBox(height: 12),
+      pw.SizedBox(height: 12 * layout.sectionSpacing),
       text('Short bio', 12, font: heading, color: accent),
       text(summary, 9),
     ]);
@@ -53,7 +75,7 @@ pw.MultiPage studioPage(ResumeEditorData data, StudioStyle s,
         const ['skills', 'languages', 'certifications'].contains(type) ||
             (violet && type == 'education');
     final out = narrow ? side : main;
-    out.add(pw.SizedBox(height: 12));
+    out.add(pw.SizedBox(height: 12 * layout.sectionSpacing));
     out.add(text(section.section.title, 12, font: heading, color: accent));
     for (final item in section.entries) {
       final e = item.entry;
@@ -71,7 +93,10 @@ pw.MultiPage studioPage(ResumeEditorData data, StudioStyle s,
             text: b.content,
             bulletColor: accent,
             bulletSize: 3,
-            style: pw.TextStyle(font: body, fontSize: 8.5 * scale, color: ink)));
+            style: pw.TextStyle(font: body,
+                fontSize: 8.5 * scale,
+                lineSpacing: layout.lineGap,
+                color: ink)));
       }
     }
   }
@@ -184,8 +209,13 @@ pw.MultiPage studioPage(ResumeEditorData data, StudioStyle s,
   return pw.MultiPage(
     pageTheme: pw.PageTheme(
         pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(36),
+        margin: pw.EdgeInsets.all(36 * layout.pageMargin),
         buildBackground: background),
+    footer: !layout.showPageNumbers
+        ? null
+        : (context) => pw.Align(
+        alignment: pw.Alignment.centerRight,
+        child: text('${context.pageNumber} / ${context.pagesCount}', 8)),
     build: (context) => [
       centered ? centeredHeader : header,
       pw.SizedBox(height: 22),

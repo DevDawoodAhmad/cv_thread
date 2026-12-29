@@ -52,6 +52,15 @@ class CvThreadApp extends StatelessWidget {
       title: AppConfig.appName,
       theme: AppTheme.light,
       debugShowCheckedModeBanner: false,
+      // Slightly smaller text everywhere, still following the phone's setting.
+      builder: (context, child) {
+        final media = MediaQuery.of(context);
+        final scale = (media.textScaler.scale(100) / 100 * 0.9).clamp(0.85, 1.3);
+        return MediaQuery(
+          data: media.copyWith(textScaler: TextScaler.linear(scale)),
+          child: child!,
+        );
+      },
       initialRoute: initialRoute,
       // Without this, "/home" would also push "/" and its parents.
       onGenerateInitialRoutes: (route) => [

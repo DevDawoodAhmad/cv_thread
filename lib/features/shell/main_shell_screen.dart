@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../widgets/jewel_icon.dart';
 import '../../core/motion.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -178,10 +179,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
                           Icons.home_outlined,
                           color: AppColors.secondaryText,
                         ),
-                        selectedIcon: Icon(
-                          Icons.home_rounded,
-                          color: AppColors.primary,
-                        ),
+                        selectedIcon: JewelIcon(Icons.home_rounded, size: 36),
                         label: 'Home',
                       ),
                       NavigationDestination(
@@ -189,10 +187,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
                           Icons.dashboard_customize_outlined,
                           color: AppColors.secondaryText,
                         ),
-                        selectedIcon: Icon(
-                          Icons.dashboard_customize,
-                          color: AppColors.primary,
-                        ),
+                        selectedIcon: JewelIcon(Icons.dashboard_customize, size: 36),
                         label: 'Templates',
                       ),
                       NavigationDestination(
@@ -200,7 +195,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
                           Icons.folder_outlined,
                           color: AppColors.secondaryText,
                         ),
-                        selectedIcon: Icon(Icons.folder, color: AppColors.primary),
+                        selectedIcon: JewelIcon(Icons.folder, size: 36),
                         label: 'Saved',
                       ),
                       NavigationDestination(
@@ -208,10 +203,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
                           Icons.settings_outlined,
                           color: AppColors.secondaryText,
                         ),
-                        selectedIcon: Icon(
-                          Icons.settings,
-                          color: AppColors.primary,
-                        ),
+                        selectedIcon: JewelIcon(Icons.settings, size: 36),
                         label: 'Settings',
                       ),
                     ],

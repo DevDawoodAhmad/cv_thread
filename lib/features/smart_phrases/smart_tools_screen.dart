@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../widgets/jewel_icon.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../export/cover_letter_builder_screen.dart';
@@ -151,15 +152,7 @@ class _ToolCard extends StatelessWidget {
           padding: const EdgeInsets.all(18),
           child: Row(
             children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: const Color(0x1FC2410C),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Icon(icon, color: AppColors.aiAccent, size: 25),
-              ),
+              JewelIcon(icon),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(

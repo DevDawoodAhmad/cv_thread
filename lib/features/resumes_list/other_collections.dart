@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+import '../../widgets/jewel_icon.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/daos/app_preferences_dao.dart';
 import '../../data/local/app_database.dart';
@@ -76,7 +77,7 @@ class _OtherCollectionsState extends State<OtherCollections> {
   Widget _tile(IconData icon, String title, String subtitle, Widget screen) =>
       Card(
         child: ListTile(
-          leading: Icon(icon, color: AppColors.aiAccent),
+          leading: JewelIcon(icon, size: 40),
           title: Text(title),
           subtitle: Text(subtitle),
           trailing: const Icon(Icons.chevron_right),

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../widgets/jewel_icon.dart';
 import '../../core/app_config.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -352,7 +353,7 @@ class _SettingsRow extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(item.icon, color: AppColors.secondaryText, size: 21),
+            JewelIcon(item.icon, size: 36),
             const SizedBox(width: 12),
             Expanded(
               child: Text(

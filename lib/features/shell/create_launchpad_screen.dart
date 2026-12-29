@@ -70,7 +70,7 @@ class _CreateLaunchpadScreenState extends ConsumerState<CreateLaunchpadScreen> {
                   crossAxisCount: 2,
                   crossAxisSpacing: 10,
                   mainAxisSpacing: 12,
-                  childAspectRatio: 0.58,
+                  childAspectRatio: 0.68,
                 ),
                 itemCount: templates.length,
                 itemBuilder: (context, index) {
