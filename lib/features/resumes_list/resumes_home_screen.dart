@@ -1,3 +1,4 @@
+import '../../widgets/jewel_icon.dart';
 import '../../core/motion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -420,18 +421,7 @@ class _CreateHeroCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 14),
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: const Icon(
-                  Icons.add_rounded,
-                  color: AppColors.background,
-                ),
-              ),
+              const JewelIcon(Icons.add_rounded, size: 56),
             ],
           ),
         ),
@@ -813,15 +803,7 @@ class _DocumentCards extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Icon(icon, color: AppColors.primary),
-                ),
+                JewelIcon(icon),
                 const SizedBox(height: 18),
                 Text(
                   title,

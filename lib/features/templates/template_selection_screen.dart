@@ -93,6 +93,7 @@ class _TemplateSelectionScreenState
                   child: PageView.builder(
                     key: const ValueKey('template_swipe_carousel'),
                     controller: _pages,
+                    physics: const BouncingScrollPhysics(),
                     itemCount: templates.length,
                     onPageChanged: (i) {
                       HapticFeedback.selectionClick();
@@ -104,23 +105,18 @@ class _TemplateSelectionScreenState
                       return _Tilt(
                         controller: _pages!,
                         index: i,
-                        child: AnimatedScale(
-                          scale: i == index ? 1 : 0.88,
-                          duration: const Duration(milliseconds: 320),
-                          curve: Curves.easeOutBack,
-                          child: GestureDetector(
-                            key: ValueKey('template-card-${t.id}'),
-                            onTap: () => goTo(i),
-                            child: Padding(
-                              padding: const EdgeInsets.all(10),
-                              child: Center(
-                                child: FittedBox(
-                                  child: TemplateMiniature(
-                                    templateId: t.id,
-                                    accentColor: _templateAccent(t),
-                                    width: 280,
-                                    height: 396,
-                                  ),
+                        child: GestureDetector(
+                          key: ValueKey('template-card-${t.id}'),
+                          onTap: () => goTo(i),
+                          child: Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: Center(
+                              child: FittedBox(
+                                child: TemplateMiniature(
+                                  templateId: t.id,
+                                  accentColor: _templateAccent(t),
+                                  width: 280,
+                                  height: 396,
                                 ),
                               ),
                             ),
@@ -272,7 +268,7 @@ class _TemplateError extends StatelessWidget {
   }
 }
 
-/// Turns side cards away from the viewer as the carousel moves.
+/// Scales, fades and turns each card in step with the finger.
 class _Tilt extends StatelessWidget {
   const _Tilt({
     required this.controller,
@@ -287,19 +283,25 @@ class _Tilt extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: controller,
-    child: child,
+    child: RepaintBoundary(child: child),
     builder: (context, child) {
       final page = controller.hasClients &&
           controller.position.hasContentDimensions
           ? controller.page ?? index.toDouble()
           : controller.initialPage.toDouble();
       final turn = (page - index).clamp(-1.0, 1.0);
-      return Transform(
-        alignment: Alignment.center,
-        transform: Matrix4.identity()
-          ..setEntry(3, 2, 0.0012)
-          ..rotateY(turn * 0.42),
-        child: child,
+      final away = turn.abs();
+      return Opacity(
+        opacity: 1 - away * 0.4,
+        child: Transform(
+          alignment: Alignment.center,
+          transform: Matrix4.identity()
+            ..setEntry(3, 2, 0.001)
+            ..multiply(Matrix4.translationValues(0, away * 22, 0))
+            ..rotateY(turn * 0.35)
+            ..multiply(Matrix4.diagonal3Values(1 - away * 0.14, 1 - away * 0.14, 1)),
+          child: child,
+        ),
       );
     },
   );

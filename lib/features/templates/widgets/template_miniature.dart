@@ -10,6 +10,7 @@ class TemplateMiniature extends StatelessWidget {
     required this.accentColor,
     this.width = 112,
     this.height = 144,
+    this.framed = true,
     super.key,
   });
 
@@ -17,6 +18,9 @@ class TemplateMiniature extends StatelessWidget {
   final Color accentColor;
   final double width;
   final double height;
+
+  /// False when a card already provides the edge and shadow.
+  final bool framed;
 
   @override
   Widget build(BuildContext context) {
@@ -26,8 +30,8 @@ class TemplateMiniature extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: AppColors.resumePage,
-        borderRadius: BorderRadius.circular(5),
-        boxShadow: const [
+        borderRadius: BorderRadius.circular(framed ? 5 : 0),
+        boxShadow: !framed ? null : const [
           BoxShadow(
             color: Color(0x337A3E1D),
             blurRadius: 22,

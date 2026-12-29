@@ -145,7 +145,7 @@ abstract final class AppTheme {
       elevation: 0,
       shadowColor: const Color(0x667A3E1D),
       backgroundColor: AppColors.surface,
-      indicatorColor: const Color(0xFFFFDCC2),
+      indicatorColor: Colors.transparent,
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
         final selected = states.contains(WidgetState.selected);
         return TextStyle(

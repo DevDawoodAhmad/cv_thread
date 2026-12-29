@@ -23,57 +23,60 @@ class TemplateCatalogCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tint = templateTint(template.id);
+    // One surface only: the page preview fills the card, with the name below.
     return Material(
       color: AppColors.surface,
       elevation: 3,
       shadowColor: const Color(0x557A3E1D),
-      borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+        side: BorderSide(
+          color: selected ? AppColors.primary : AppColors.outline,
+          width: selected ? 2 : 1,
+        ),
+      ),
       child: InkWell(
         key: ValueKey('template-card-${template.id}'),
         onTap: onTap,
-        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-            border: Border.all(
-              color: selected ? tint : Colors.transparent,
-              width: 2,
-            ),
-          ),
-          child: Column(
-            children: [
-              Expanded(
-                child: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: tint.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
+                child: FittedBox(
+                  fit: BoxFit.contain,
+                  child: TemplateMiniature(
+                    templateId: template.id,
+                    accentColor: accentColor,
+                    width: 82,
+                    height: 106,
                   ),
-                  child: FittedBox(
-                    fit: BoxFit.contain,
-                    child: TemplateMiniature(
-                      templateId: template.id,
-                      accentColor: accentColor,
-                      width: 82,
-                      height: 106,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              child: Row(
+                children: [
+                  CircleAvatar(radius: 5, backgroundColor: tint),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      template.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        color: AppColors.primaryText,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                ),
+                ],
               ),
-              const SizedBox(height: 8),
-              Text(
-                template.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: tint,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

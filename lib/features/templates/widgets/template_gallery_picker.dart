@@ -72,7 +72,7 @@ class _TemplateGalleryPickerState extends State<_TemplateGalleryPicker> {
                 crossAxisCount: 2,
                 crossAxisSpacing: 10,
                 mainAxisSpacing: 12,
-                childAspectRatio: 0.58,
+                childAspectRatio: 0.68,
               ),
               itemCount: cvPickerTemplates.length,
               itemBuilder: (context, index) {
