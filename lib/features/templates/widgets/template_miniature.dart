@@ -101,12 +101,17 @@ class TemplateMiniature extends StatelessWidget {
           if (s.shape == 'peach')
             const Positioned(right: 0, top: 0, child: SizedBox(width: 90, height: 85,
                 child: ColoredBox(color: Color(0xFFFDEBDD)))),
-          Positioned(left: centered ? 80 : 14, top: 16, child: Container(
-              width: 50, height: 58,
-              decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.vertical(
-                  top: Radius.circular(s.shape == 'arch' || s.shape == 'triangle' ? 25 : 4),
-                  bottom: const Radius.circular(4))),
-              child: Icon(Icons.person, size: 38, color: Color(s.page)))),
+          Positioned(left: centered ? 79 : 14, top: 16, child: Container(
+              width: s.photoShape == 'circle' ? 52 : 50,
+              height: s.photoShape == 'circle' ? 52 : 58,
+              decoration: BoxDecoration(
+                color: accent,
+                shape: s.photoShape == 'circle' ? BoxShape.circle : BoxShape.rectangle,
+                borderRadius: s.photoShape == 'circle' ? null : BorderRadius.vertical(
+                    top: Radius.circular(s.photoShape == 'arch' ? 25 : 4),
+                    bottom: const Radius.circular(4)),
+              ),
+              child: Icon(Icons.person, size: 36, color: Color(s.page)))),
           Positioned(left: centered ? 0 : 76, top: centered ? 76 : 26, right: centered ? 0 : 10, child: Column(
               crossAxisAlignment: centered ? CrossAxisAlignment.center : CrossAxisAlignment.start,
               children: [t('Sara Khan', 15), t('Product Designer', 7, accent)])),

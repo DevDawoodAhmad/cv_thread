@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../templates/photo_frame.dart';
 import '../../core/motion.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -333,6 +334,14 @@ class _UserDetailsEditorScreenState
                       icon: const Icon(Icons.delete_outline),
                     ),
                   ],
+                ),
+              if (_photoPath != null &&
+                  data.resume.templateId.startsWith('studio_'))
+                PhotoSizeControl(
+                  key: ValueKey(_photoPath),
+                  resumeId: widget.resumeId,
+                  templateId: data.resume.templateId,
+                  photoPath: _photoPath!,
                 ),
             ],
           ),
@@ -1786,7 +1795,8 @@ class _EntryEditorCardState extends State<_EntryEditorCard> {
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.raisedSurface,
+        color: AppColors.surface,
+        boxShadow: AppTheme.softShadow,
         borderRadius: BorderRadius.circular(AppTheme.cardRadius),
       ),
       child: Column(

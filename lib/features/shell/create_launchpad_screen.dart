@@ -65,12 +65,12 @@ class _CreateLaunchpadScreenState extends ConsumerState<CreateLaunchpadScreen> {
             Expanded(
               child: GridView.builder(
                 key: const ValueKey('create_template_gallery'),
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 2,
-                  crossAxisSpacing: 12,
+                  crossAxisSpacing: 10,
                   mainAxisSpacing: 12,
-                  childAspectRatio: 0.70,
+                  childAspectRatio: 0.58,
                 ),
                 itemCount: templates.length,
                 itemBuilder: (context, index) {

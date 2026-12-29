@@ -10,6 +10,11 @@ abstract final class AppTheme {
   static const double cardRadius = 22;
   static const double buttonRadius = 999;
 
+  /// The one shadow used by every raised panel.
+  static const softShadow = [
+    BoxShadow(color: Color(0x1F7A3E1D), blurRadius: 14, offset: Offset(0, 5)),
+  ];
+
   static OutlineInputBorder _border(Color color, [double width = 1]) =>
       OutlineInputBorder(
         borderRadius: BorderRadius.circular(cardRadius),
@@ -90,11 +95,10 @@ abstract final class AppTheme {
     cardTheme: CardThemeData(
       color: AppColors.surface,
       surfaceTintColor: Colors.transparent,
-      elevation: 1.5,
-      shadowColor: const Color(0x337A3E1D),
+      elevation: 3,
+      shadowColor: const Color(0x557A3E1D),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(cardRadius),
-        side: const BorderSide(color: AppColors.outline),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
@@ -137,8 +141,8 @@ abstract final class AppTheme {
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      height: 64,
-      elevation: 14,
+      height: 76,
+      elevation: 0,
       shadowColor: const Color(0x667A3E1D),
       backgroundColor: AppColors.surface,
       indicatorColor: const Color(0xFFFFDCC2),

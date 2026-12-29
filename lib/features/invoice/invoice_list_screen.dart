@@ -113,7 +113,6 @@ class _InvoiceListScreenState extends State<InvoiceListScreen> {
         children: [
           for (final invoice in invoices)
             Card(
-              color: AppColors.raisedSurface,
               child: ListTile(
                 onTap: () => _open(invoice),
                 title: Text(

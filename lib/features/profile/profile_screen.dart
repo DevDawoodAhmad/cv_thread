@@ -310,11 +310,12 @@ class _SettingsGroup extends StatelessWidget {
             ).textTheme.titleSmall?.copyWith(color: AppColors.secondaryText),
           ),
         ),
-        Container(
-          decoration: BoxDecoration(
-            color: AppColors.raisedSurface,
-            borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-          ),
+        Material(
+          color: AppColors.surface,
+          elevation: 3,
+          shadowColor: const Color(0x557A3E1D),
+          borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+          clipBehavior: Clip.antiAlias,
           child: Column(
             children: [
               for (var index = 0; index < items.length; index++) ...[

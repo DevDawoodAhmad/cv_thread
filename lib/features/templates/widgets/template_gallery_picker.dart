@@ -70,9 +70,9 @@ class _TemplateGalleryPickerState extends State<_TemplateGalleryPicker> {
               padding: const EdgeInsets.all(16),
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
-                crossAxisSpacing: 12,
+                crossAxisSpacing: 10,
                 mainAxisSpacing: 12,
-                childAspectRatio: 0.78,
+                childAspectRatio: 0.58,
               ),
               itemCount: cvPickerTemplates.length,
               itemBuilder: (context, index) {

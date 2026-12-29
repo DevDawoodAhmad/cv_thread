@@ -5,11 +5,12 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../../../domain/models/resume_editor_data.dart';
 import '../../../domain/models/resume_date_format.dart';
+import '../../templates/photo_frame.dart';
 import '../../templates/studio_styles.dart';
 
 pw.MultiPage studioPage(ResumeEditorData data, StudioStyle s,
     {required pw.Font body, required pw.Font bold, required pw.Font heading,
-      Uint8List? photo, double scale = 1}) {
+      Uint8List? photo, PhotoSize size = const PhotoSize(), double scale = 1}) {
   final ink = PdfColor.fromInt(s.ink), accent = PdfColor.fromInt(s.accent);
   pw.Text text(String v, double size, {pw.Font? font, PdfColor? color}) =>
       pw.Text(v,
@@ -135,31 +136,42 @@ pw.MultiPage studioPage(ResumeEditorData data, StudioStyle s,
 
   final name = me?.entry.title.trim() ?? '';
   final centered = s.shape == 'squares' || s.shape == 'triangle';
-  final portrait = photo == null
-      ? null
-      : pw.ClipOval(
-      child: pw.Image(pw.MemoryImage(photo),
-          width: 84, height: 84, fit: pw.BoxFit.cover));
+  pw.Widget? portrait;
+  if (photo != null) {
+    final image = pw.MemoryImage(photo);
+    final top = pw.Radius.circular(
+        size.width / 2 < size.height ? size.width / 2 : size.height);
+    const corner = pw.Radius.circular(8);
+    portrait = s.photoShape == 'circle'
+        ? pw.ClipOval(
+        child: pw.Image(image,
+            width: size.width, height: size.height, fit: pw.BoxFit.cover))
+        : pw.Container(
+      width: size.width,
+      height: size.height,
+      decoration: pw.BoxDecoration(
+        borderRadius: pw.BorderRadius.only(
+            topLeft: s.photoShape == 'arch' ? top : corner,
+            topRight: s.photoShape == 'arch' ? top : corner,
+            bottomLeft: corner,
+            bottomRight: corner),
+        image: pw.DecorationImage(image: image, fit: pw.BoxFit.cover),
+      ),
+    );
+  }
   final centeredHeader = pw.Center(
       child: pw.Column(children: [
         if (portrait != null)
           portrait
         else if (violet)
-          pw.SizedBox(height: 84),
+          pw.SizedBox(height: size.height),
         pw.SizedBox(height: violet ? 58 : 8),
         text(name.isEmpty ? data.resume.title : name, 24, font: heading),
         text(me?.entry.subtitle ?? '', 11, color: accent),
       ]));
 
   final header = pw.Row(children: [
-    if (photo != null) ...[
-      pw.ClipRRect(
-          horizontalRadius: s.shape == 'arch' ? 45 : 8,
-          verticalRadius: s.shape == 'arch' ? 45 : 8,
-          child: pw.Image(pw.MemoryImage(photo),
-              width: 90, height: 100, fit: pw.BoxFit.cover)),
-      pw.SizedBox(width: 20),
-    ],
+    if (portrait != null) ...[portrait, pw.SizedBox(width: 20)],
     pw.Expanded(
         child: pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,

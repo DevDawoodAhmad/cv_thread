@@ -266,7 +266,9 @@ class _InvoiceEditorScreenState extends State<InvoiceEditorScreen> {
     child: Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Material(
-        color: AppColors.raisedSurface,
+        color: AppColors.surface,
+        elevation: 3,
+        shadowColor: const Color(0x557A3E1D),
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),

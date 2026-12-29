@@ -1,3 +1,4 @@
+import '../../templates/photo_frame.dart';
 import '../../templates/studio_styles.dart';
 import 'studio_pdf_templates.dart';
 import 'dart:math' as math;
@@ -120,9 +121,10 @@ class ResumePdfGenerator {
 
     final studio = studioStyles[style];
     if (studio != null) {
+      final photoSize = await PhotoSize.load(output.resume.id);
       pdf.addPage(studioPage(output, studio,
           body: bodyFont, bold: bodyBold, heading: headingFont,
-          photo: profilePhoto, scale: textScale));
+          photo: profilePhoto, size: photoSize, scale: textScale));
       return pdf.save();
     }
 

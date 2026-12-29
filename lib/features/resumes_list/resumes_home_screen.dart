@@ -517,7 +517,7 @@ class _ResumeList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView.separated(
-      padding: const EdgeInsets.only(top: 16, bottom: 96),
+      padding: const EdgeInsets.only(top: 16, bottom: 8),
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: resumes.length,
@@ -525,8 +525,6 @@ class _ResumeList extends StatelessWidget {
       itemBuilder: (context, index) {
         final resume = resumes[index];
         return Card(
-          color: AppColors.raisedSurface,
-          elevation: 0,
           margin: EdgeInsets.zero,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppTheme.cardRadius),
