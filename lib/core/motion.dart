@@ -175,3 +175,26 @@ class _SmoothTabsState extends State<SmoothTabs>
     );
   }
 }
+
+/// One-time fade and rise when a widget first appears.
+class FadeSlideIn extends StatelessWidget {
+  const FadeSlideIn({required this.child, this.order = 0, super.key});
+
+  final Widget child;
+
+  /// Position in a list; later items settle slightly after earlier ones.
+  final int order;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: MediaQuery.disableAnimationsOf(context) ? 1 : 0, end: 1),
+    duration: Duration(milliseconds: 360 + 70 * order.clamp(0, 6)),
+    curve: Curves.easeOutCubic,
+    child: child,
+    builder: (context, t, child) => Opacity(
+      opacity: t,
+      child: Transform.translate(
+          offset: Offset(0, (1 - t) * 24), child: child),
+    ),
+  );
+}
