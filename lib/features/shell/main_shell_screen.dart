@@ -137,20 +137,17 @@ class _MainShellScreenState extends State<MainShellScreen> {
         children: [
           Scaffold(
             backgroundColor: AppColors.background,
-            body: FadeOnChange(
-              value: _selectedIndex,
-              child: IndexedStack(
-                index: _selectedIndex,
-                children: [
-                  ResumesHomeScreen(createKey: _createKey, importKey: _importKey),
-                  CreateLaunchpadScreen(onResumeCreated: _openCreatedResume),
-                  ResumesHomeScreen(
-                    showCollections: true,
-                    active: _selectedIndex == 2,
-                  ),
-                  ProfileScreen(),
-                ],
-              ),
+            body: SmoothTabs(
+              index: _selectedIndex,
+              children: [
+                ResumesHomeScreen(createKey: _createKey, importKey: _importKey),
+                CreateLaunchpadScreen(onResumeCreated: _openCreatedResume),
+                ResumesHomeScreen(
+                  showCollections: true,
+                  active: _selectedIndex == 2,
+                ),
+                ProfileScreen(),
+              ],
             ),
             bottomNavigationBar: KeyedSubtree(
               key: _navKey,
@@ -187,7 +184,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
                       color: AppColors.secondaryText,
                     ),
                     selectedIcon: Icon(Icons.folder, color: AppColors.primary),
-                    label: 'Collections',
+                    label: 'Saved',
                   ),
                   NavigationDestination(
                     icon: Icon(

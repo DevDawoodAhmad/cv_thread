@@ -43,7 +43,7 @@ class FadeOnChange extends StatefulWidget {
 class _FadeOnChangeState extends State<FadeOnChange>
     with SingleTickerProviderStateMixin {
   late final _controller = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 420), value: 1);
+      vsync: this, duration: const Duration(milliseconds: 550), value: 1);
 
   @override
   void didUpdateWidget(FadeOnChange old) {
@@ -99,4 +99,79 @@ class _PressScaleState extends State<PressScale> {
       child: widget.child,
     ),
   );
+}
+
+/// Cross-fades between tabs. Every tab keeps its state and scroll position.
+class SmoothTabs extends StatefulWidget {
+  const SmoothTabs({required this.index, required this.children, super.key});
+
+  final int index;
+  final List<Widget> children;
+
+  @override
+  State<SmoothTabs> createState() => _SmoothTabsState();
+}
+
+class _SmoothTabsState extends State<SmoothTabs>
+    with SingleTickerProviderStateMixin {
+  late final _move = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 520), value: 1);
+  late int _from = widget.index;
+
+  @override
+  void didUpdateWidget(SmoothTabs old) {
+    super.didUpdateWidget(old);
+    if (old.index != widget.index) {
+      _from = old.index;
+      // Start after the new tab's first layout, so that work can't eat frames.
+      _move.value = 0;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _move.forward(from: 0);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _move.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _move,
+    builder: (context, _) {
+      final t = Curves.easeInOutCubic.transform(_move.value);
+      return Stack(fit: StackFit.expand, children: [
+        for (var i = 0; i < widget.children.length; i++)
+          _tab(i, t),
+      ]);
+    },
+  );
+
+  Widget _tab(int i, double t) {
+    final active = i == widget.index;
+    final leaving = i == _from && !active && _move.value < 1;
+    final opacity = active
+        ? ((t - 0.25) / 0.75).clamp(0.0, 1.0)
+        : leaving
+        ? (1 - t * 2.5).clamp(0.0, 1.0)
+        : 0.0;
+    return Offstage(
+      offstage: !active && !leaving,
+      child: TickerMode(
+        enabled: active,
+        child: IgnorePointer(
+          ignoring: !active,
+          child: Opacity(
+            opacity: opacity,
+            child: FractionalTranslation(
+              translation: Offset(0, active ? (1 - t) * 0.035 : 0),
+              child: RepaintBoundary(child: widget.children[i]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

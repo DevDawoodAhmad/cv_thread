@@ -86,7 +86,7 @@ class _ResumesHomeScreenState extends ConsumerState<ResumesHomeScreen> {
               const _DocumentCards(),
             ] else ...[
               Text(
-                'Collections',
+                'Saved',
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                   color: AppColors.primaryText,
                   fontWeight: FontWeight.w700,
@@ -374,14 +374,27 @@ class _CreateHeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Theme.of(context).colorScheme.primaryContainer,
-      borderRadius: BorderRadius.circular(28),
+    return Ink(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFFFE9D6), Color(0xFFFFCBA4)],
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x33C2410C),
+            blurRadius: 10,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
       child: InkWell(
         onTap: onCreate,
         borderRadius: BorderRadius.circular(28),
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(18),
           child: Row(
             children: [
               Expanded(

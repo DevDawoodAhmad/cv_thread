@@ -29,6 +29,11 @@ class TemplateMiniature extends StatelessWidget {
         borderRadius: BorderRadius.circular(5),
         boxShadow: const [
           BoxShadow(
+            color: Color(0x337A3E1D),
+            blurRadius: 22,
+            offset: Offset(0, 14),
+          ),
+          BoxShadow(
             color: Color(0x22000000),
             blurRadius: 8,
             offset: Offset(0, 3),
@@ -109,15 +114,20 @@ class TemplateMiniature extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 block('Contact', ['sara@mail.com', '+92 300 0000000', 'Multan']),
+                if (s.shape == 'triangle')
+                  block('Short bio', ['Designer who ships', 'clear mobile apps']),
                 block('Skills', ['User research', 'Prototyping', 'Figma', 'Design systems']),
                 block('Languages', ['English', 'Urdu']),
+                if (s.shape == 'triangle')
+                  block('Education', ['BS Computer Science', '2019 - 2023']),
               ])),
           Positioned(left: single ? 14 : 86, top: single ? 188 : (centered ? 108 : 90), right: 10, child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 block('Experience', ['Product Designer, Studio One', '2023 - Present',
                   'Led the redesign of the mobile app', 'Built a shared component library']),
-                block('Education', ['BS Computer Science', '2019 - 2023']),
+                if (s.shape != 'triangle')
+                  block('Education', ['BS Computer Science', '2019 - 2023']),
                 block('Projects', ['Booking app', 'Design handbook']),
               ])),
         ]),

@@ -4,6 +4,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../../../domain/models/resume_editor_data.dart';
+import '../../../domain/models/resume_date_format.dart';
 import '../../templates/studio_styles.dart';
 
 pw.MultiPage studioPage(ResumeEditorData data, StudioStyle s,
@@ -28,27 +29,35 @@ pw.MultiPage studioPage(ResumeEditorData data, StudioStyle s,
       .map((d) => d.replaceFirst(label, ''))
       .where((d) => d.trim().isNotEmpty);
 
+  final violet = s.shape == 'triangle';
   final side = <pw.Widget>[
     if (contacts.isNotEmpty) text('Contact', 12, font: heading, color: accent),
     for (final c in contacts) text(c, 8.5),
   ];
+  if (violet && summary.isNotEmpty) {
+    side.addAll([
+      pw.SizedBox(height: 12),
+      text('Short bio', 12, font: heading, color: accent),
+      text(summary, 9),
+    ]);
+  }
   final main = <pw.Widget>[
-    if (summary.isNotEmpty) text(summary, 9),
+    if (!violet && summary.isNotEmpty) text(summary, 9),
   ];
   for (final section in data.sections) {
     final type = section.section.type;
     if (type == 'personal' || !section.section.isVisible) continue;
     if (section.entries.isEmpty) continue;
-    final narrow = const ['skills', 'languages', 'certifications'].contains(type);
+    final narrow =
+        const ['skills', 'languages', 'certifications'].contains(type) ||
+            (violet && type == 'education');
     final out = narrow ? side : main;
     out.add(pw.SizedBox(height: 12));
     out.add(text(section.section.title, 12, font: heading, color: accent));
     for (final item in section.entries) {
       final e = item.entry;
-      final dates = [e.startDate, e.isCurrent ? 'Present' : e.endDate]
-          .whereType<String>()
-          .where((d) => d.isNotEmpty)
-          .join(' - ');
+      final dates = ResumeDateFormat.range(
+          startDate: e.startDate, endDate: e.endDate, isCurrent: e.isCurrent);
       final meta = [e.subtitle, e.location, dates]
           .whereType<String>()
           .where((d) => d.isNotEmpty)
@@ -110,10 +119,10 @@ pw.MultiPage studioPage(ResumeEditorData data, StudioStyle s,
             right: 24, top: 24, child: pw.Container(width: 26, height: 26, color: accent)),
       if (s.shape == 'triangle' && context.pageNumber == 1)
         pw.Positioned(
-            right: 30,
+            left: (PdfPageFormat.a4.width - 320) / 2,
             top: 0,
             child: pw.CustomPaint(
-                size: const PdfPoint(150, 80),
+                size: const PdfPoint(320, 170),
                 painter: (canvas, size) => canvas
                   ..moveTo(0, size.y)
                   ..lineTo(size.x, size.y)
@@ -133,8 +142,11 @@ pw.MultiPage studioPage(ResumeEditorData data, StudioStyle s,
           width: 84, height: 84, fit: pw.BoxFit.cover));
   final centeredHeader = pw.Center(
       child: pw.Column(children: [
-        if (portrait != null) portrait,
-        pw.SizedBox(height: 8),
+        if (portrait != null)
+          portrait
+        else if (violet)
+          pw.SizedBox(height: 84),
+        pw.SizedBox(height: violet ? 58 : 8),
         text(name.isEmpty ? data.resume.title : name, 24, font: heading),
         text(me?.entry.subtitle ?? '', 11, color: accent),
       ]));
@@ -168,7 +180,8 @@ pw.MultiPage studioPage(ResumeEditorData data, StudioStyle s,
       if (s.shape == 'single') ...[...side, ...main],
       if (s.shape != 'single') pw.Partitions(children: [
         pw.Partition(
-            width: 160,
+            width: violet ? 200 : 160,
+
             child: pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: side)),

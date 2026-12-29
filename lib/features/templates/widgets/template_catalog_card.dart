@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../template_catalog.dart';
+import '../template_tints.dart';
 import 'template_miniature.dart';
 
 class TemplateCatalogCard extends StatelessWidget {
@@ -21,8 +22,9 @@ class TemplateCatalogCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tint = templateTint(template.id);
     return Material(
-      color: accentColor.withValues(alpha: 0.13),
+      color: tint.withValues(alpha: 0.16),
       borderRadius: BorderRadius.circular(AppTheme.cardRadius),
       child: InkWell(
         key: ValueKey('template-card-${template.id}'),
@@ -34,7 +36,7 @@ class TemplateCatalogCard extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppTheme.cardRadius),
             border: Border.all(
-              color: selected ? accentColor : AppColors.outline,
+              color: selected ? tint : tint.withValues(alpha: 0.45),
               width: selected ? 2 : 1,
             ),
           ),
@@ -59,7 +61,7 @@ class TemplateCatalogCard extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: AppColors.primaryText,
+                  color: tint,
                   fontWeight: FontWeight.w800,
                 ),
               ),
