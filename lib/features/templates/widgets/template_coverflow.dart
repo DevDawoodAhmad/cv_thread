@@ -91,7 +91,7 @@ class _TemplateCoverflowState extends State<TemplateCoverflow> {
           key: ValueKey('template-card-${template.id}'),
           onTap: () => _goTo(i),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 24),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
             child: FittedBox(
               child: RepaintBoundary(
                 child: TemplateMiniature(
