@@ -514,96 +514,99 @@ class _ResumeList extends StatelessWidget {
       separatorBuilder: (context, index) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         final resume = resumes[index];
-        return Card(
-          margin: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-          ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-            onTap: () => onTap(resume),
-            child: Padding(
-              padding: const EdgeInsets.all(AppTheme.rowPadding),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      _MiniResumeThumbnail(
-                        accentColor: _parseAccentColor(resume.accentColor),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              resume.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(
-                                color: AppColors.primaryText,
-                                fontWeight: FontWeight.w600,
+        return FadeSlideIn(
+          order: index,
+          child: Card(
+            margin: EdgeInsets.zero,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+            ),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+              onTap: () => onTap(resume),
+              child: Padding(
+                padding: const EdgeInsets.all(AppTheme.rowPadding),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        _MiniResumeThumbnail(
+                          accentColor: _parseAccentColor(resume.accentColor),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                resume.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(
+                                  color: AppColors.primaryText,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
+                              const SizedBox(height: 6),
+                              _TemplateTag(templateId: resume.templateId),
+                              const SizedBox(height: 6),
+                              Text(
+                                _formatUpdatedAt(resume.updatedAt),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: AppColors.secondaryText),
+                              ),
+                            ],
+                          ),
+                        ),
+                        PopupMenuButton<_ResumeAction>(
+                          tooltip: 'Resume actions',
+                          icon: const Icon(
+                            Icons.more_vert,
+                            color: AppColors.secondaryText,
+                          ),
+                          onSelected: (action) {
+                            switch (action) {
+                              case _ResumeAction.rename:
+                                onRename(resume);
+                              case _ResumeAction.duplicate:
+                                onDuplicate(resume);
+                              case _ResumeAction.delete:
+                                onDelete(resume);
+                            }
+                          },
+                          itemBuilder: (context) => const [
+                            PopupMenuItem(
+                              value: _ResumeAction.rename,
+                              child: Text('Rename'),
                             ),
-                            const SizedBox(height: 6),
-                            _TemplateTag(templateId: resume.templateId),
-                            const SizedBox(height: 6),
-                            Text(
-                              _formatUpdatedAt(resume.updatedAt),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: AppColors.secondaryText),
+                            PopupMenuItem(
+                              value: _ResumeAction.duplicate,
+                              child: Text('Duplicate'),
+                            ),
+                            PopupMenuItem(
+                              value: _ResumeAction.delete,
+                              child: Text('Delete'),
                             ),
                           ],
                         ),
-                      ),
-                      PopupMenuButton<_ResumeAction>(
-                        tooltip: 'Resume actions',
-                        icon: const Icon(
-                          Icons.more_vert,
-                          color: AppColors.secondaryText,
-                        ),
-                        onSelected: (action) {
-                          switch (action) {
-                            case _ResumeAction.rename:
-                              onRename(resume);
-                            case _ResumeAction.duplicate:
-                              onDuplicate(resume);
-                            case _ResumeAction.delete:
-                              onDelete(resume);
-                          }
-                        },
-                        itemBuilder: (context) => const [
-                          PopupMenuItem(
-                            value: _ResumeAction.rename,
-                            child: Text('Rename'),
-                          ),
-                          PopupMenuItem(
-                            value: _ResumeAction.duplicate,
-                            child: Text('Duplicate'),
-                          ),
-                          PopupMenuItem(
-                            value: _ResumeAction.delete,
-                            child: Text('Delete'),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(999),
-                    child: LinearProgressIndicator(
-                      value: 0.68,
-                      minHeight: 4,
-                      color: AppColors.primary,
-                      backgroundColor: AppColors.surface,
+                      ],
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 12),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: LinearProgressIndicator(
+                        value: 0.68,
+                        minHeight: 4,
+                        color: AppColors.primary,
+                        backgroundColor: AppColors.surface,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../templates/widgets/template_coverflow.dart';
+import '../../core/motion.dart';
+import '../../widgets/jewel_icon.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/models/resume.dart';
 import '../resumes_list/presentation/resumes_providers.dart';
 import '../templates/template_catalog.dart';
-import '../templates/template_tints.dart';
 import '../templates/widgets/template_miniature.dart';
 
 /// Templates tab: every design owns its accent colour; no global colour bar.
@@ -22,20 +23,8 @@ class CreateLaunchpadScreen extends ConsumerStatefulWidget {
 
 class _CreateLaunchpadScreenState extends ConsumerState<CreateLaunchpadScreen> {
   bool _creating = false;
-  String _category = 'All';
   bool _grid = false;
   int _index = 0;
-  static const _thumbExtent = 68.0;
-  final _pages = PageController(viewportFraction: 0.78, keepPage: false);
-  final _thumbs = ScrollController();
-
-  @override
-  void dispose() {
-    _pages.dispose();
-    _thumbs.dispose();
-    super.dispose();
-  }
-
   Color _accentFor(CvTemplateOption template) => switch (template.id) {
     'modern' => AppColors.templateBlue,
     'minimal' => AppColors.templateIndigo,
@@ -50,87 +39,38 @@ class _CreateLaunchpadScreenState extends ConsumerState<CreateLaunchpadScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Some categories have no design of their own in the picker.
-    final categories = templateFilterCategories.where(
-          (c) => c == 'All' || cvPickerTemplates.any((t) => t.category == c),
-    );
-    final templates = cvPickerTemplates
-        .where((t) => _category == 'All' || t.category == _category)
-        .toList();
-    final text = Theme.of(context).textTheme;
+    final templates = cvPickerTemplates;
     return Scaffold(
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 12, 0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Template studio',
-                      style: text.headlineSmall?.copyWith(
-                        color: AppColors.primaryText,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: _grid ? 'Swipe view' : 'Grid view',
-                    icon: Icon(
-                      _grid
-                          ? Icons.view_carousel_rounded
-                          : Icons.grid_view_rounded,
-                    ),
-                    onPressed: () => setState(() {
-                      _grid = !_grid;
-                      _index = 0;
-                    }),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Text(
-                'Find the design that fits you.',
-                style: text.bodySmall?.copyWith(
-                  color: AppColors.secondaryText,
-                ),
-              ),
-            ),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(20, 10, 12, 10),
-              child: Row(
-                children: [
-                  for (final c in categories)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Text(c),
-                        selected: c == _category,
-                        showCheckmark: false,
-                        backgroundColor: AppColors.surface,
-                        selectedColor: AppColors.primary,
-                        side: const BorderSide(color: AppColors.outline),
-                        labelStyle: TextStyle(
-                          color: c == _category
-                              ? AppColors.background
-                              : AppColors.primaryText,
-                          fontWeight: FontWeight.w700,
+            Align(
+              alignment: Alignment.centerRight,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 16, 4),
+                child: Tooltip(
+                  message: _grid ? 'Swipe view' : 'Grid view',
+                  child: PressScale(
+                    child: GestureDetector(
+                      onTap: () => setState(() => _grid = !_grid),
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 250),
+                        transitionBuilder: (child, a) => ScaleTransition(
+                          scale: a,
+                          child: FadeTransition(opacity: a, child: child),
                         ),
-                        onSelected: (_) {
-                          setState(() {
-                            _category = c;
-                            _index = 0;
-                          });
-                          if (_pages.hasClients) _pages.jumpToPage(0);
-                          if (_thumbs.hasClients) _thumbs.jumpTo(0);
-                        },
+                        child: JewelIcon(
+                          _grid
+                              ? Icons.view_carousel_rounded
+                              : Icons.grid_view_rounded,
+                          key: ValueKey(_grid),
+                          size: 46,
+                        ),
                       ),
                     ),
-                ],
+                  ),
+                ),
               ),
             ),
             Expanded(
@@ -152,144 +92,34 @@ class _CreateLaunchpadScreenState extends ConsumerState<CreateLaunchpadScreen> {
       childAspectRatio: 0.62,
     ),
     itemCount: templates.length,
-    itemBuilder: (context, index) => _tile(templates[index]),
+    itemBuilder: (context, index) =>
+        FadeSlideIn(order: index, child: _tile(templates[index])),
   );
 
-  void _goTo(int i) => _pages.animateToPage(
-    i,
-    duration: const Duration(milliseconds: 380),
-    curve: Curves.easeOutCubic,
-  );
-
-  void _followThumbnail(int i) {
-    if (!_thumbs.hasClients) return;
-    final view = _thumbs.position.viewportDimension;
-    final target = 14 + i * _thumbExtent - (view - _thumbExtent) / 2;
-    _thumbs.animateTo(
-      target.clamp(0.0, _thumbs.position.maxScrollExtent),
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeOutCubic,
-    );
-  }
-
-  Widget _miniature(CvTemplateOption t, double width, double height) =>
-      FittedBox(
-        child: TemplateMiniature(
-          templateId: t.id,
-          accentColor: _accentFor(t),
-          width: width,
-          height: height,
-        ),
-      );
-
-  /// Same swipe as the "Choose a template" screen.
   Widget _deck(List<CvTemplateOption> templates) {
     final index = _index.clamp(0, templates.length - 1);
-    final current = templates[index];
     return Column(
       children: [
         Expanded(
-          child: PageView.builder(
+          child: TemplateCoverflow(
             key: const ValueKey('create_template_gallery'),
-            controller: _pages,
-            itemCount: templates.length,
-            onPageChanged: (i) {
-              HapticFeedback.selectionClick();
-              setState(() => _index = i);
-              _followThumbnail(i);
-            },
-            itemBuilder: (context, i) => _card(templates[i], i, index),
-          ),
-        ),
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 220),
-          child: Container(
-            key: ValueKey(current.id),
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-            decoration: BoxDecoration(
-              color: templateTint(current.id),
-              borderRadius: BorderRadius.circular(99),
-            ),
-            child: Text(
-              current.label,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        SizedBox(
-          height: 76,
-          child: ListView.builder(
-            controller: _thumbs,
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            itemExtent: _thumbExtent,
-            itemCount: templates.length,
-            itemBuilder: (context, i) => GestureDetector(
-              onTap: () => _goTo(i),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
-                margin: const EdgeInsets.symmetric(horizontal: 4),
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    width: 2.5,
-                    color: i == index
-                        ? templateTint(templates[i].id)
-                        : Colors.transparent,
-                  ),
-                ),
-                child: _miniature(templates[i], 52, 70),
-              ),
-            ),
+            templates: templates,
+            initialIndex: index,
+            showLabel: false,
+            accentFor: _accentFor,
+            onChanged: (i) => setState(() => _index = i),
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
           child: FilledButton(
-            onPressed: () => _start(current),
+            onPressed: () => _start(templates[index]),
             child: const Text('Use this template'),
           ),
         ),
       ],
     );
   }
-
-  /// Turns side cards away from the viewer as the carousel moves.
-  Widget _card(CvTemplateOption template, int i, int index) => AnimatedBuilder(
-    animation: _pages,
-    child: AnimatedScale(
-      scale: i == index ? 1 : 0.88,
-      duration: const Duration(milliseconds: 320),
-      curve: Curves.easeOutBack,
-      child: GestureDetector(
-        key: ValueKey('template-card-${template.id}'),
-        onTap: () => _goTo(i),
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Center(child: _miniature(template, 280, 396)),
-        ),
-      ),
-    ),
-    builder: (context, child) {
-      final page =
-      _pages.hasClients && _pages.position.hasContentDimensions
-          ? _pages.page ?? i.toDouble()
-          : _index.toDouble();
-      final turn = (page - i).clamp(-1.0, 1.0);
-      return Transform(
-        alignment: Alignment.center,
-        transform: Matrix4.identity()
-          ..setEntry(3, 2, 0.0012)
-          ..rotateY(turn * 0.42),
-        child: child,
-      );
-    },
-  );
 
   Widget _page(CvTemplateOption template) => FittedBox(
     child: TemplateMiniature(
