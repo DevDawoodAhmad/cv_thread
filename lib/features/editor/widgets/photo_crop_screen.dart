@@ -125,44 +125,47 @@ class _PhotoCropScreenState extends State<PhotoCropScreen> {
               }
             });
           }
-          return Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              SizedBox.square(
-                dimension: side,
-                child: Stack(
-                  children: [
-                    RepaintBoundary(
-                      key: _boundaryKey,
-                      child: ClipRect(
-                        child: SizedBox.square(
-                          dimension: side,
-                          child: InteractiveViewer(
-                            transformationController: _transform,
-                            constrained: false,
-                            minScale: 1,
-                            maxScale: 6,
-                            child: Image.memory(
-                              widget.bytes,
-                              width: width,
-                              height: height,
-                              fit: BoxFit.fill,
+          // Center keeps the crop box in the middle of the screen.
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SizedBox.square(
+                  dimension: side,
+                  child: Stack(
+                    children: [
+                      RepaintBoundary(
+                        key: _boundaryKey,
+                        child: ClipRect(
+                          child: SizedBox.square(
+                            dimension: side,
+                            child: InteractiveViewer(
+                              transformationController: _transform,
+                              constrained: false,
+                              minScale: 1,
+                              maxScale: 6,
+                              child: Image.memory(
+                                widget.bytes,
+                                width: width,
+                                height: height,
+                                fit: BoxFit.fill,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                    const Positioned.fill(
-                      child: IgnorePointer(
-                        child: CustomPaint(painter: _CircleGuide()),
+                      const Positioned.fill(
+                        child: IgnorePointer(
+                          child: CustomPaint(painter: _CircleGuide()),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              const Text('Drag to move. Pinch to zoom.'),
-            ],
+                const SizedBox(height: 16),
+                const Text('Drag to move. Pinch to zoom.'),
+              ],
+            ),
           );
         },
       ),
