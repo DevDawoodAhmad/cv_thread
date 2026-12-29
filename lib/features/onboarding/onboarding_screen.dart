@@ -18,19 +18,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     title: 'Your educational story,\nbeautifully written.',
     description:
     'Build a professional CV in minutes with clear, guided steps.',
-    icon: Icons.description_outlined,
+    image: 'assets/images/onboarding_1.png',
     ),
     (
     title: 'Smart checks,\nthat work offline.',
     description:
     'Check your CV with a practical ATS checklist. No account or subscription needed.',
-    icon: Icons.auto_awesome_outlined,
+    image: 'assets/images/onboarding_2.png',
     ),
     (
     title: 'Ready to share,\nyour way.',
     description:
     'Preview your CV and export selectable-text PDF or editable Word documents.',
-    icon: Icons.ios_share_rounded,
+    image: 'assets/images/onboarding_3.png',
     ),
   ];
 
@@ -107,41 +107,35 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               scale: 1 - away * 0.08, child: child),
                         );
                       },
-                      child: LayoutBuilder(
-                        builder: (context, constraints) => SingleChildScrollView(
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              minHeight: constraints.maxHeight,
-                            ),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                _SlideArtwork(index: index, icon: slide.icon),
-                                const SizedBox(height: 36),
-                                Text(
-                                  slide.title,
-                                  textAlign: TextAlign.center,
-                                  style: Theme.of(context).textTheme.headlineSmall
-                                      ?.copyWith(
-                                    color: AppColors.primaryText,
-                                    fontWeight: FontWeight.w700,
-                                    height: 1.15,
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                Text(
-                                  slide.description,
-                                  textAlign: TextAlign.center,
-                                  style: Theme.of(context).textTheme.bodyMedium
-                                      ?.copyWith(
-                                    color: AppColors.secondaryText,
-                                    height: 1.5,
-                                  ),
-                                ),
-                              ],
+                      child: Column(
+                        children: [
+                          Expanded(
+                            child: Center(
+                              child: Image.asset(
+                                slide.image,
+                                fit: BoxFit.contain,
+                                excludeFromSemantics: true,
+                              ),
                             ),
                           ),
-                        ),
+                          const SizedBox(height: 24),
+                          Text(
+                            slide.title,
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.headlineSmall
+                                ?.copyWith(
+                              color: AppColors.primaryText,
+                              height: 1.2,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            slide.description,
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(color: AppColors.secondaryText),
+                          ),
+                        ],
                       ),
                     );
                   },
@@ -178,118 +172,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               const SizedBox(height: 20),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SlideArtwork extends StatelessWidget {
-  const _SlideArtwork({required this.index, required this.icon});
-
-  final int index;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 176,
-      height: 188,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x55000000),
-            blurRadius: 28,
-            offset: Offset(0, 12),
-          ),
-        ],
-      ),
-      child: index == 0
-          ? const _ResumePreviewArtwork()
-          : DecoratedBox(
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Center(
-          child: Container(
-            width: 76,
-            height: 76,
-            decoration: BoxDecoration(
-              color: index == 1
-                  ? const Color(0x1FC2410C)
-                  : const Color(0x1FC2410C),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              icon,
-              color: index == 1 ? AppColors.aiAccent : AppColors.primary,
-              size: 38,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ResumePreviewArtwork extends StatelessWidget {
-  const _ResumePreviewArtwork();
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppColors.resumePage,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 54,
-              height: 6,
-              decoration: BoxDecoration(
-                color: AppColors.background,
-                borderRadius: BorderRadius.circular(3),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Container(
-              width: 34,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.teal,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 14),
-            for (var index = 0; index < 5; index++) ...[
-              Container(
-                width: index.isEven ? 80 : 68,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF7A5F54),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 7),
-            ],
-            const Spacer(),
-            Container(
-              width: 76,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.primary,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ],
         ),
       ),
     );
