@@ -137,7 +137,7 @@ abstract final class AppTheme {
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      height: 72,
+      height: 64,
       elevation: 14,
       shadowColor: const Color(0x667A3E1D),
       backgroundColor: AppColors.surface,

@@ -152,7 +152,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
             bottomNavigationBar: KeyedSubtree(
               key: _navKey,
               child: SafeArea(
-                minimum: const EdgeInsets.only(bottom: 12),
+                minimum: const EdgeInsets.only(bottom: 8),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   // Floating, fully rounded and raised above the page.
@@ -164,6 +164,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
                     clipBehavior: Clip.antiAlias,
                     child: MediaQuery.removePadding(
                       context: context,
+                      removeTop: true,
                       removeBottom: true,
                       child: NavigationBar(
                         key: const ValueKey('main_navigation'),
